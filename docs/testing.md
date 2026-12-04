@@ -270,3 +270,7 @@ Rantai guru virtual: Claude (berbayar, opsional) → **Groq** (gratis, `GROQ_API
 | kamu manusia atau robot? | groq | 1,3 dtk | ✅ mengaku program komputer, ⚠️ sempat ditandai di luar materi |
 
 Perbaikan: aturan 10 memperjelas bahwa pertanyaan tentang Bu Sari bukan di luar materi; `clean_answer` menormalkan tanda hubung/spasi khusus (U+2011, U+00A0) agar dibacakan wajar. pytest **85/85** (+2 tes).
+
+## 15. Login gagal "Database sedang tidak dapat dihubungi" (4 Desember 2026)
+Diagnosis: `/api/health` backend OK, tetapi `/api/auth/login` → 503. Domain proyek Supabase tidak dikenali DNS (juga lewat 8.8.8.8) → proyek Supabase gratis di-*pause* karena tidak aktif ±7 hari (uji terakhir 19 Nov). Pemulihan: *Restore project* di dashboard Supabase (oleh pengembang).
+Pencegahan: endpoint `/api/keepalive` (query ringan tanpa cache ke `materials`, dilindungi `CRON_SECRET`) + Vercel Cron harian di `backend/vercel.json`. pytest **88/88** (+3 `test_keepalive.py`: wajib rahasia bila diisi, 503 saat database dijeda, ping tanpa cache).

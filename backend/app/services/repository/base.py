@@ -11,6 +11,9 @@ class RepositoryUnavailable(Exception):
 class Repository(ABC):
     mode: str = "abstract"
 
+    def ping(self) -> None:
+        """Query ringan ke database (tanpa cache). Dipakai cron keep-alive agar proyek Supabase gratis tidak di-pause."""
+
     # --- siswa ---
     @abstractmethod
     def get_student_by_code(self, code: str) -> dict | None: ...

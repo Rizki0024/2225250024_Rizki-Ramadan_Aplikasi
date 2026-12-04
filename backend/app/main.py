@@ -1,6 +1,7 @@
 """Titik masuk FastAPI: `uvicorn app.main:app --reload`."""
 from __future__ import annotations
 
+import hmac
 import logging
 from datetime import datetime, timezone
 
@@ -84,6 +85,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"status": "ok", "storage": settings.storage_mode,
                 "tutor": app.state.ai_tutors[0].name if app.state.ai_tutors else "curated",
                 "time": datetime.now(timezone.utc).isoformat()}
+
+    @app.get("/api/keepalive", include_in_schema=False)
+    def keepalive(request: Request):
+        """Dipanggil Vercel Cron sekali sehari (lihat vercel.json) agar Supabase gratis tidak di-pause karena tidak aktif."""
+        if settings.cron_secret and not hmac.compare_digest(
+                request.headers.get("authorization", ""), f"Bearer {settings.cron_secret}"):
+            return JSONResponse({"detail": "Tidak diizinkan."}, status_code=401)
+        app.state.repo.ping()
+        return {"status": "ok", "storage": settings.storage_mode}
 
     @app.get("/", include_in_schema=False)
     def root():

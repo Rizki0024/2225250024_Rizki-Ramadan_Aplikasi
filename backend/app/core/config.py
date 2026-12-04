@@ -32,6 +32,7 @@ class Settings:
     tutor_max_requests: int = 30
     groq_api_key: str = ""
     groq_models: tuple[str, ...] = ()
+    cron_secret: str = ""
 
     @property
     def storage_mode(self) -> str:
@@ -61,4 +62,5 @@ def load_settings() -> Settings:
         tutor_max_requests=int(env.get("TUTOR_MAX_REQUESTS", "30")),
         groq_api_key=env.get("GROQ_API_KEY", "").strip(),
         groq_models=tuple(m.strip() for m in env.get("GROQ_MODELS", "").split(",") if m.strip()),
+        cron_secret=env.get("CRON_SECRET", "").strip(),
     )

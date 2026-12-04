@@ -96,4 +96,4 @@ Jalankan checklist M1–M21 di [testing.md](testing.md) pada URL Vercel, termasu
 | `storage: "local"` di Render | Env Supabase kosong/salah nama | Periksa `SUPABASE_URL`, `SUPABASE_SECRET_KEY` |
 | Login selalu salah | Hash PIN tidak dibuat dengan `crypt()` | Jalankan ulang `update … set pin_hash = extensions.crypt(…)` |
 | Refresh di Vercel → 404 | `vercel.json` tidak terbaca | Pastikan Root Directory = `frontend` |
-| 503 dari backend | Proyek Supabase dijeda | *Restore* di dashboard Supabase |
+| 503 / "Database sedang tidak dapat dihubungi" saat login | Proyek Supabase gratis di-*pause* setelah ±7 hari tanpa aktivitas (domain `*.supabase.co` tidak lagi dikenali DNS) | Dashboard Supabase → proyek → **Restore project** (tunggu beberapa menit). Pencegahan: Vercel Cron `/api/keepalive` sekali sehari (`backend/vercel.json`) + `CRON_SECRET` di Environment Variables backend |

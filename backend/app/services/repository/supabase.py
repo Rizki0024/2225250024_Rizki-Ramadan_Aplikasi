@@ -52,6 +52,9 @@ class SupabaseRepository(Repository):
     def _first(rows):
         return rows[0] if rows else None
 
+    def ping(self):
+        self._request("GET", "/materials", params={"select": "slug", "limit": "1"})
+
     # --- siswa ---
     def get_student_by_code(self, code):
         return self._first(self._request("GET", "/students", params={
