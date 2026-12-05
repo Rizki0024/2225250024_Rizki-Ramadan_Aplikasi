@@ -383,3 +383,19 @@ pytest **123/123** · Vitest **110/110** · build produksi + pemindai lulus · E
 ### Staging online
 Branch `stg` (commit 8cea072) → Vercel Preview **berhasil dibangun** (kedua proyek). URL: `https://belajar-kubus-balok-git-stg-rizki-ae58.vercel.app` & `https://kubus-balok-api-git-stg-rizki-ae58.vercel.app` → saat ini **HTTP 302 (Vercel Authentication / Deployment Protection)**, jadi uji online belum bisa dijalankan. Produksi tidak berubah (`main` = 4d45a59; health `supabase`+`groq`; 14 endpoint, tanpa `/api/lab`).
 
+## 21. Uji staging online (Vercel Preview `stg`, 5 Desember 2026)
+URL: frontend `https://belajar-kubus-balok-git-stg-rizki-ae58.vercel.app` · backend `https://kubus-balok-api-git-stg-rizki-ae58.vercel.app`
+(Deployment Protection dimatikan untuk Preview oleh pengembang). Preview dibangun ulang (commit kosong b501f8e) agar memuat variabel Preview terbaru.
+
+| # | Uji | Hasil |
+|---|---|---|
+| 1 | Akses tanpa login Vercel | frontend HTTP 200, backend `/api/health` HTTP 200 |
+| 2 | Frontend ↔ backend staging | bundle memanggil `kubus-balok-api-git-stg-rizki-ae58.vercel.app`; preflight CORS 200 dengan `Access-Control-Allow-Origin` = domain staging |
+| 3 | Data fiktif, bukan Supabase produksi | `/api/health` → `"storage":"local","env":"staging"`; login KB-001 (akun demo fiktif) 200 |
+| 4 | Tanya Bu Sari memakai Groq | **TIDAK**: `/api/health` `"tutor":"curated"`, `/api/tutor/status` `chain: ['curated']`, jawaban `source: curated` — juga setelah build ulang. `GROQ_API_KEY` belum terbaca di runtime Preview backend |
+| 5 | Fungsi (desktop Chromium, suite E2E lama diarahkan ke staging) | legacy **38/38** (login, materi + 3D, latihan tersimpan, evaluasi bertahap /24, riwayat & pembahasan, isolasi antar-akun), v3 **33/33** (video berjalan, materi per slide, tombol bacakan/TTS, navigasi), rig **10/10** (karakter & animasi), v2 **31/33** (tanya-jawab suara/ketik, jawaban sesuai konteks, menolak topik lain; D7/F4 = kegagalan lama sejak sebelum PHASE 1) |
+| 6 | Gemini Live & lab tidak tersedia | OpenAPI 14 endpoint tanpa `/api/lab`; `POST /api/lab/live/status` → 404; bundle: 0 jejak `generativelanguage`/`gemini-4-live`/`@google/genai`/`api/lab`/`kb_lab` |
+| 7 | Rahasia di frontend | 0 kecocokan `AIza`, `gsk_`, `sb_secret` di bundle staging |
+| 8 | Android | Emulasi Pixel 7 (suite v2) lulus seperti di atas; **HP Vivo Y35 sungguhan belum diuji** (HP tidak tersambung) |
+| 9 | Produksi | tidak disentuh: `main` = 4d45a59; produksi `supabase` + `groq` |
+
