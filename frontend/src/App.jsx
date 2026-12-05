@@ -22,6 +22,7 @@ import Profile from './pages/Profile.jsx';
 import Settings from './pages/Settings.jsx';
 import CharacterGallery from './pages/CharacterGallery.jsx';
 import RigTuner from './pages/RigTuner.jsx';
+import ProfileSetup from './pages/ProfileSetup.jsx';
 // Lab Gemini Live: hanya ada saat `npm run dev` + VITE_LIVE_LAB=1; di build produksi LiveLabPage = null (vite.config.js).
 import { LiveLabPage } from '@live-lab';
 
@@ -43,6 +44,7 @@ function AnimatedRoutes() {
       <Routes location={location} key={location.pathname}>
         <Route path="/" element={<Landing />} />
         <Route path="/masuk" element={<Login />} />
+        <Route path="/profil-awal" element={guard(<ProfileSetup />)} />
         <Route path="/beranda" element={guard(<Home />)} />
         <Route path="/profil" element={guard(<Profile />)} />
         <Route path="/pengaturan" element={guard(<Settings />)} />

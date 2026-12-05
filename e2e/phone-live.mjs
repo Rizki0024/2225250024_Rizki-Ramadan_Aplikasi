@@ -76,7 +76,7 @@ if (needLogin) {
 // Pengaturan putaran uji (opsional): AEC=0|1, VOLUME=1..3, BARGE=shadow|on|off, HALF=0|1 (bawaan 0: menyela suara bisa)
 await page.evaluate(({ aec, vol, barge, half }) => {
   sessionStorage.setItem('kb_lab_half_duplex', half || '0');
-  sessionStorage.setItem('kb_lab_debug', '1');
+  sessionStorage.setItem('kb_lab_debug', '1'); localStorage.setItem('kb_profile_KB-001', JSON.stringify({ done: true, avatar: null, photo: null }));
   if (aec) sessionStorage.setItem('kb_lab_aec', aec);
   if (vol) sessionStorage.setItem('kb_lab_volume', vol);
   if (barge) sessionStorage.setItem('kb_lab_barge_mode', barge);

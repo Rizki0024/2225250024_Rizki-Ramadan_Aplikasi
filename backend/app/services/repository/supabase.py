@@ -68,6 +68,11 @@ class SupabaseRepository(Repository):
         self._request("PATCH", "/students", params={"id": f"eq.{student_id}"},
                       json={"last_login_at": datetime.now(timezone.utc).isoformat()})
 
+    def update_student_profile(self, student_id, nickname, class_name):
+        rows = self._request("PATCH", "/students", params={"id": f"eq.{student_id}", "select": "id,code,nickname,class_name,is_active"},
+                             json={"nickname": nickname, "class_name": class_name}, prefer="return=representation")
+        return self._first(rows)
+
     # --- konten (di-cache 5 menit) ---
     def list_materials(self):
         return self._cached("materials", lambda: self._request("GET", "/materials", params={

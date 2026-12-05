@@ -95,7 +95,7 @@ try {
     await page.fill('#code', 'KB-001'); await page.fill('#pin', '1234'); await page.getByRole('button', { name: 'Masuk' }).click();
     await page.waitForURL((u) => !u.pathname.includes('/masuk'), { timeout: 30000 });
   }
-  await page.evaluate((pc) => { sessionStorage.setItem('kb_lab_passcode', pc); sessionStorage.setItem('kb_lab_debug', '1');
+  await page.evaluate((pc) => { sessionStorage.setItem('kb_lab_passcode', pc); sessionStorage.setItem('kb_lab_debug', '1'); localStorage.setItem('kb_profile_KB-001', JSON.stringify({ done: true, avatar: null, photo: null }));
     sessionStorage.setItem('kb_lab_narration', '1'); sessionStorage.setItem('kb_lab_save_data', '1'); sessionStorage.setItem('kb_lab_half_duplex', '0'); }, PASS);
 
   // S0: halaman kelas diam

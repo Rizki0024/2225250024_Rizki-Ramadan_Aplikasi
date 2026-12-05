@@ -1,5 +1,7 @@
 // Uji E2E fitur v3: halaman awal, laci menu, profil & lencana, pengaturan, slide materi, video pembelajaran, visualisasi.
 import { chromium, devices } from 'playwright';
+// Profil awal dianggap sudah diisi untuk akun uji (halaman isi profil diuji terpisah di profile.e2e.mjs).
+const PROFILE_DONE = () => { for (const c of ['KB-001', 'KB-002', 'KB-003']) localStorage.setItem(`kb_profile_${c}`, JSON.stringify({ done: true, avatar: null, photo: null })); };
 // Screenshot hanya dokumentasi: skala CSS (ringan di renderer CPU) dan tidak menggugurkan tes bila lambat.
 const shot = (p, o) => p.screenshot({ scale: 'css', timeout: 20000, ...o }).catch(() => console.log('(screenshot dilewati: ' + o.path + ')'));
 
@@ -18,6 +20,7 @@ const MOCK_STT = () => {
 
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const ctx = await browser.newContext({ ...devices['Pixel 7'] });
+await ctx.addInitScript(PROFILE_DONE);
 await ctx.addInitScript(MOCK_STT);
 const page = await ctx.newPage();
 page.on('pageerror', (e) => errors.push(e.message));

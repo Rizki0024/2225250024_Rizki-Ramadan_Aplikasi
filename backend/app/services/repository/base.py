@@ -24,6 +24,10 @@ class Repository(ABC):
     @abstractmethod
     def touch_login(self, student_id: str) -> None: ...
 
+    def update_student_profile(self, student_id: str, nickname: str, class_name: str | None) -> dict | None:
+        """Ubah nama & kelas milik siswa itu sendiri (kolom yang sudah ada). Mengembalikan data siswa terbaru."""
+        raise NotImplementedError
+
     # --- konten ---
     @abstractmethod
     def list_materials(self) -> list[dict]: ...

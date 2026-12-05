@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
 import Page from '../components/Layout.jsx';
+import StudentAvatar from '../features/profile/Avatar.jsx';
 import { Stagger, StaggerItem } from '../components/motion.jsx';
 import { useAuth } from '../hooks/useAuth.jsx';
 import { api } from '../services/api.js';
@@ -20,7 +21,7 @@ export default function Profile() {
     <Page title="Profil & Progres" back="/beranda">
       <Stagger className="stack">
         <StaggerItem className="card profile-card">
-          <span className="avatar-xl avatar-initial" aria-hidden="true">{(student.nickname || student.code || '?').trim().charAt(0).toUpperCase()}</span>
+          <StudentAvatar student={student} size={84} className="avatar-xl" />
           <div>
             <h1 style={{ margin: 0, fontSize: '1.5rem' }}>{student.nickname}</h1>
             <span className="muted">{student.code}{student.class_name ? ` • ${student.class_name}` : ''}</span><br />

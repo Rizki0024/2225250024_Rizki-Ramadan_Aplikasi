@@ -65,6 +65,7 @@ export const api = {
   health: () => request('/api/health', { auth: false, timeout: 60000 }),
   login: (code, pin) => request('/api/auth/login', { method: 'POST', body: { code, pin }, auth: false, timeout: 60000 }),
   me: () => request('/api/auth/me'),
+  updateProfile: (body) => request('/api/auth/profile', { method: 'POST', body }),
   materials: () => request('/api/materials', { auth: false }),
   material: (slug) => request(`/api/materials/${encodeURIComponent(slug)}`, { auth: false }),
   startEvaluation: () => request('/api/evaluations/start', { method: 'POST' }),

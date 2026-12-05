@@ -60,7 +60,7 @@ if (needLogin) {
 await page.evaluate((pc) => {
   sessionStorage.setItem('kb_lab_passcode', pc);
   sessionStorage.setItem('kb_lab_narration', '1');
-  sessionStorage.setItem('kb_lab_debug', '1');
+  sessionStorage.setItem('kb_lab_debug', '1'); localStorage.setItem('kb_profile_KB-001', JSON.stringify({ done: true, avatar: null, photo: null }));
   if (!sessionStorage.getItem('kb_lab_volume')) sessionStorage.setItem('kb_lab_volume', '2');
 }, PASS);
 await page.addInitScript(() => {

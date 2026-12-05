@@ -3,6 +3,8 @@
 //   BASE=http://localhost:5173 node narration.e2e.mjs
 import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
+// Profil awal dianggap sudah diisi untuk akun uji (halaman isi profil diuji terpisah di profile.e2e.mjs).
+const PROFILE_DONE = () => { for (const c of ['KB-001', 'KB-002', 'KB-003']) localStorage.setItem(`kb_profile_${c}`, JSON.stringify({ done: true, avatar: null, photo: null })); };
 
 const BASE = process.env.BASE || 'http://localhost:5173';
 const ENV = process.env.BACKEND_ENV || new URL('../backend/.env', import.meta.url);
@@ -16,6 +18,7 @@ const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gestur
 
 async function newPage({ narration = '1' } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  await ctx.addInitScript(PROFILE_DONE);
   await ctx.addInitScript(({ pc, on }) => {
     sessionStorage.setItem('kb_lab_passcode', pc);
     sessionStorage.setItem('kb_lab_narration', on);

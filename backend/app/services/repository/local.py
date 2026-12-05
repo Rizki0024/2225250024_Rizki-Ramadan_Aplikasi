@@ -71,6 +71,16 @@ class LocalRepository(Repository):
                     s["last_login_at"] = _now()
             self._save()
 
+    def update_student_profile(self, student_id, nickname, class_name):
+        with self._lock:
+            for s in self._db["students"]:
+                if s["id"] == student_id:
+                    s["nickname"] = nickname
+                    s["class_name"] = class_name
+                    self._save()
+                    return copy.deepcopy(s)
+        return None
+
     # --- konten ---
     def list_materials(self):
         return sorted((copy.deepcopy(m) for m in load_materials() if m["is_published"]), key=lambda m: m["order_no"])

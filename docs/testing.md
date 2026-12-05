@@ -407,3 +407,11 @@ URL: frontend `https://belajar-kubus-balok-git-stg-rizki-ae58.vercel.app` · bac
 - **Temuan (sama dengan produksi, kode tutor tidak berubah):** "siapa presiden pertama Indonesia?" → `in_scope: false` tetapi Groq tetap menyebut jawabannya sebelum mengajak kembali ke materi (aturan: tidak menjawab topik lain). Uji 19 Nov menolak dengan benar → perilaku model tidak konsisten.
 - Catatan konfigurasi: `SUPABASE_URL`/`SUPABASE_SECRET_KEY` di Vercel berlaku "Production and Preview" — pengaman `VERCEL_ENV=preview` di kode yang mencegah staging memakai database produksi (terbukti `storage: local`).
 
+
+## 22. Profil siswa: isi nama & kelas setelah masuk + avatar (5 Desember 2026)
+Fitur: setelah masuk dengan kode, halaman pertama adalah `/profil-awal` (nama panggilan, kelas, avatar kartun, foto opsional). Bisa diubah lagi di Pengaturan → Profil. Nama & kelas disimpan di server (`POST /api/auth/profile`, id siswa dari token). Avatar/foto **hanya di perangkat** (localStorage `kb_profile_<KODE>`, foto diperkecil 192 px JPEG, tidak diunggah).
+- pytest: 126 lulus (termasuk `test_profile.py` 3 tes: simpan & validasi, tanpa token ditolak, hanya akun sendiri).
+- Vitest: 115 lulus (termasuk `profile.test.js`). Build + `check-no-lab` lulus.
+- E2E `e2e/profile.e2e.mjs` (Pixel 7, server lokal tanpa Supabase): **15/15** — diarahkan ke isi profil setelah masuk; halaman lain dialihkan sampai profil diisi; nama terlalu pendek ditolak; simpan → beranda dengan nama, kelas (huruf besar) & avatar; muat ulang tidak diminta lagi; ubah di Pengaturan; foto opsional tampil & tersimpan lokal (±1 KB); hapus foto → kartun; akun lain di perangkat sama diminta isi profilnya sendiri; 0 galat JS. Data uji KB-001 dikembalikan setelah uji.
+- Regresi (akun uji diberi profil terisi lewat `PROFILE_DONE`): legacy 38/38, v3 33/33, rig 10/10, v2 31/33 (D7/F4 gagal sejak sebelum PHASE 1, bukan regresi).
+- Catatan: di perangkat baru siswa diminta mengonfirmasi profil sekali lagi (nama & kelas sudah terisi dari server). Di staging (penyimpanan `/tmp` per instans serverless) perubahan nama bisa hilang saat instans berganti; di produksi tersimpan di Supabase (kolom `nickname`, `class_name` yang sudah ada — tanpa perubahan struktur database).

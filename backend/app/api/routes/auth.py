@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from app.api.deps import get_current_student, get_repo, get_settings
 from app.core.config import Settings
 from app.core.security import create_token, verify_pin
-from app.schemas.auth import LoginRequest, LoginResponse, StudentOut
+from app.schemas.auth import LoginRequest, LoginResponse, ProfileUpdate, StudentOut
 from app.services.repository import Repository
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -35,3 +35,13 @@ def login(body: LoginRequest, request: Request,
 @router.get("/me", response_model=StudentOut)
 def me(student: dict = Depends(get_current_student)):
     return _student_out(student)
+
+
+@router.post("/profile", response_model=StudentOut)
+def update_profile(body: ProfileUpdate, student: dict = Depends(get_current_student), repo: Repository = Depends(get_repo)):
+    """Siswa mengubah nama & kelasnya SENDIRI (id dari token, tidak dari body)."""
+    updated = repo.update_student_profile(student["id"], body.nickname, body.class_name)
+    if not updated:
+        raise HTTPException(404, "Data siswa tidak ditemukan.")
+    return _student_out(updated)
+

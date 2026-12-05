@@ -6,6 +6,8 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
+// Profil awal dianggap sudah diisi untuk akun uji (halaman isi profil diuji terpisah di profile.e2e.mjs).
+const PROFILE_DONE = () => { for (const c of ['KB-001', 'KB-002', 'KB-003']) localStorage.setItem(`kb_profile_${c}`, JSON.stringify({ done: true, avatar: null, photo: null })); };
 
 const BASE = process.env.BASE || 'http://localhost:5173';
 const ENV = process.env.BACKEND_ENV || new URL('../backend/.env', import.meta.url);
@@ -45,6 +47,7 @@ async function session(saveData) {
   const b = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream',
     `--use-file-for-fake-audio-capture=${WAV}`, '--autoplay-policy=no-user-gesture-required'] });
   const ctx = await b.newContext();
+  await ctx.addInitScript(PROFILE_DONE);
   await ctx.addInitScript(({ pc, sd }) => { sessionStorage.setItem('kb_lab_passcode', pc); sessionStorage.setItem('kb_lab_debug', '1');
     sessionStorage.setItem('kb_lab_save_data', sd); sessionStorage.setItem('kb_lab_half_duplex', '0'); }, { pc: PASS, sd: saveData ? '1' : '0' });
   const p = await ctx.newPage();

@@ -7,6 +7,8 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
+// Profil awal dianggap sudah diisi untuk akun uji (halaman isi profil diuji terpisah di profile.e2e.mjs).
+const PROFILE_DONE = () => { for (const c of ['KB-001', 'KB-002', 'KB-003']) localStorage.setItem(`kb_profile_${c}`, JSON.stringify({ done: true, avatar: null, photo: null })); };
 
 const BASE = process.env.BASE || 'http://localhost:5173';
 const ENV = process.env.BACKEND_ENV || new URL('../backend/.env', import.meta.url);
@@ -58,6 +60,7 @@ ok('P0 Audio ucapan uji siap (dari suara Bu Sari, bukan rekaman orang)', speech.
 // ---------- helper halaman kelas ----------
 async function openClassroom(browser, { denyMic = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  await ctx.addInitScript(PROFILE_DONE);
   if (denyMic) await ctx.addInitScript(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('Permission denied', 'NotAllowedError')); });
   await ctx.addInitScript((pc) => { sessionStorage.setItem('kb_lab_passcode', pc); sessionStorage.setItem('kb_lab_debug', '1'); sessionStorage.setItem('kb_lab_save_data', '0'); }, PASS);
   const page = await ctx.newPage();

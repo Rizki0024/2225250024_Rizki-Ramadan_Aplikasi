@@ -39,9 +39,19 @@ export function AuthProvider({ children }) {
     return data.student;
   }, []);
 
+  // Perbarui data siswa di sesi (mis. setelah nama/kelas diubah) tanpa perlu masuk ulang.
+  const updateStudent = useCallback((student) => {
+    setSession((prev) => {
+      if (!prev) return prev;
+      const next = { ...prev, student: { ...prev.student, ...student } };
+      save(SESSION_KEY, next);
+      return next;
+    });
+  }, []);
+
   const value = useMemo(
-    () => ({ student: session?.student ?? null, isLoggedIn: !!session, login, logout, notice, clearNotice: () => setNotice('') }),
-    [session, login, logout, notice],
+    () => ({ student: session?.student ?? null, isLoggedIn: !!session, login, logout, updateStudent, notice, clearNotice: () => setNotice('') }),
+    [session, login, logout, updateStudent, notice],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
