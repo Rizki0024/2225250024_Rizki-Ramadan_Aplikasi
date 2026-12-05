@@ -399,3 +399,11 @@ URL: frontend `https://belajar-kubus-balok-git-stg-rizki-ae58.vercel.app` · bac
 | 8 | Android | Emulasi Pixel 7 (suite v2) lulus seperti di atas; **HP Vivo Y35 sungguhan belum diuji** (HP tidak tersambung) |
 | 9 | Produksi | tidak disentuh: `main` = 4d45a59; produksi `supabase` + `groq` |
 
+### 21b. Groq di staging (setelah pengembang menambah `GROQ_API_KEY` lingkungan Preview, 5 Des 2026)
+- Penyebab sebelumnya: variabel tipe Secret hanya berlingkungan **Production** (lingkungan Secret tidak bisa diubah) → dibuat variabel baru khusus **Preview**; build ulang lewat commit kosong di `stg`.
+- `/api/health` staging → `"storage":"local","env":"staging","tutor":"groq"`; `/api/tutor/status` → `chain: ['groq','curated']`.
+- API: "kenapa luas permukaan kubus dikali 6?" → `source: groq`, sesuai materi, 0,9 dtk.
+- Browser (desktop & emulasi Pixel 7): jawaban tampil dengan label "Dijawab AI · bisa keliru…", tanpa sakelar Mode Live, 0 galat JS.
+- **Temuan (sama dengan produksi, kode tutor tidak berubah):** "siapa presiden pertama Indonesia?" → `in_scope: false` tetapi Groq tetap menyebut jawabannya sebelum mengajak kembali ke materi (aturan: tidak menjawab topik lain). Uji 19 Nov menolak dengan benar → perilaku model tidak konsisten.
+- Catatan konfigurasi: `SUPABASE_URL`/`SUPABASE_SECRET_KEY` di Vercel berlaku "Production and Preview" — pengaman `VERCEL_ENV=preview` di kode yang mencegah staging memakai database produksi (terbukti `storage: local`).
+
