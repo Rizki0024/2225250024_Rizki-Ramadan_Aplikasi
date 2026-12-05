@@ -415,3 +415,10 @@ Fitur: setelah masuk dengan kode, halaman pertama adalah `/profil-awal` (nama pa
 - E2E `e2e/profile.e2e.mjs` (Pixel 7, server lokal tanpa Supabase): **15/15** — diarahkan ke isi profil setelah masuk; halaman lain dialihkan sampai profil diisi; nama terlalu pendek ditolak; simpan → beranda dengan nama, kelas (huruf besar) & avatar; muat ulang tidak diminta lagi; ubah di Pengaturan; foto opsional tampil & tersimpan lokal (±1 KB); hapus foto → kartun; akun lain di perangkat sama diminta isi profilnya sendiri; 0 galat JS. Data uji KB-001 dikembalikan setelah uji.
 - Regresi (akun uji diberi profil terisi lewat `PROFILE_DONE`): legacy 38/38, v3 33/33, rig 10/10, v2 31/33 (D7/F4 gagal sejak sebelum PHASE 1, bukan regresi).
 - Catatan: di perangkat baru siswa diminta mengonfirmasi profil sekali lagi (nama & kelas sudah terisi dari server). Di staging (penyimpanan `/tmp` per instans serverless) perubahan nama bisa hilang saat instans berganti; di produksi tersimpan di Supabase (kolom `nickname`, `class_name` yang sudah ada — tanpa perubahan struktur database).
+
+## 23. Perbaikan "Sesi berakhir" di staging (5 Desember 2026)
+- Gejala (uji HP pengguna): beberapa menit setelah masuk, staging mengeluarkan siswa ke halaman masuk dengan pesan "Sesi berakhir".
+- Penyebab: tiap instans serverless Preview membuat `db.json` sendiri di `/tmp` dengan id siswa `uuid4` acak; token dari instans A ditolak instans B (401). Produksi (Supabase, id tetap, sesi 8 jam) tidak terdampak.
+- Perbaikan: id siswa demo = `uuid5` dari kode (`demo_student_id`). Tes `test_local_ids.py` (token berlaku di instans lain); pytest 127 lulus.
+- Staging: id KB-001 sesuai `ce7bd1e6-…`; 80 permintaan `/api/auth/me` paralel dengan satu token → 80× 200.
+- Sisa keterbatasan staging (bukan produksi): riwayat evaluasi & perubahan nama tersimpan per instans dan bisa tidak muncul/kembali semula.
