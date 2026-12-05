@@ -20,6 +20,15 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+# Id siswa demo tetap (diturunkan dari kode), agar token tetap berlaku di semua instans serverless staging
+# yang masing-masing membuat db.json sendiri di /tmp. Sebelumnya uuid4 acak -> "Sesi berakhir" setelah beberapa menit.
+_DEMO_NAMESPACE = uuid.UUID("6b1f3c1e-6a2e-4c55-9a51-0d6f4b2a7c10")
+
+
+def demo_student_id(code: str) -> str:
+    return str(uuid.uuid5(_DEMO_NAMESPACE, code.strip().upper()))
+
+
 class LocalRepository(Repository):
     mode = "local"
 
@@ -34,7 +43,7 @@ class LocalRepository(Repository):
             self._db = {"students": [], "quiz_attempts": [], "quiz_answers": []}
             for s in load_demo_students():
                 self._db["students"].append({
-                    "id": str(uuid.uuid4()), "code": s["code"], "pin_hash": hash_pin(s["pin"], rounds=10),
+                    "id": demo_student_id(s["code"]), "code": s["code"], "pin_hash": hash_pin(s["pin"], rounds=10),
                     "nickname": s["nickname"], "class_name": s.get("class_name"),
                     "is_active": True, "created_at": _now(), "last_login_at": None,
                 })
