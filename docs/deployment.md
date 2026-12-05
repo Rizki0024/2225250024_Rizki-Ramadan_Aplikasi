@@ -97,3 +97,16 @@ Jalankan checklist M1–M21 di [testing.md](testing.md) pada URL Vercel, termasu
 | Login selalu salah | Hash PIN tidak dibuat dengan `crypt()` | Jalankan ulang `update … set pin_hash = extensions.crypt(…)` |
 | Refresh di Vercel → 404 | `vercel.json` tidak terbaca | Pastikan Root Directory = `frontend` |
 | 503 / "Database sedang tidak dapat dihubungi" saat login | Proyek Supabase gratis di-*pause* setelah ±7 hari tanpa aktivitas (domain `*.supabase.co` tidak lagi dikenali DNS) | Dashboard Supabase → proyek → **Restore project** (tunggu beberapa menit). Pencegahan: Vercel Cron `/api/keepalive` sekali sehari (`backend/vercel.json`) + `CRON_SECRET` di Environment Variables backend |
+
+## 9. Staging (Vercel Preview) — tanpa menyentuh produksi
+- Push ke branch selain `main` (mis. `stg`) → Vercel membuat Preview kedua proyek:
+  `https://belajar-kubus-balok-git-<branch>-rizki-ae58.vercel.app` dan `https://kubus-balok-api-git-<branch>-rizki-ae58.vercel.app`.
+- Pengaman di kode: backend Preview (`VERCEL_ENV=preview`) **tidak memakai Supabase** (data fiktif di `/tmp`, login demo KB-001/1234)
+  kecuali `STAGING_USE_SUPABASE=1` + kredensial proyek Supabase staging terpisah; CORS hanya domain Preview frontend;
+  frontend Preview memanggil backend Preview branch yang sama. Gemini Live tidak pernah aktif (VERCEL + Supabase blockers, pemindai build).
+- Agar bisa dibuka tanpa login Vercel: tiap proyek → **Settings → Deployment Protection → Vercel Authentication** → nonaktifkan
+  (atau batasi ke produksi saja). Minimal untuk backend Preview; tanpa itu frontend staging tidak bisa memanggil backend.
+- Groq di staging: **Settings → Environment Variables → GROQ_API_KEY** centang lingkungan **Preview**, lalu Redeploy Preview.
+  Tanpa itu Tanya Bu Sari staging memakai jawaban dasar (curated).
+- Data staging di `/tmp` bersifat sementara (bisa hilang saat fungsi serverless dimulai ulang).
+

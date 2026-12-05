@@ -358,3 +358,28 @@ Persetujuan pengembang: mengubah `speech.js` (colokan mesin suara) untuk narasi 
 | HP Vivo Y35 (Android 14, Chrome, `e2e/phone-video.mjs`, video kubus ±2,5 menit, pengguna menekan Putar) | **17 kalimat** dibacakan suara Gemini, **0×** jatuh ke suara perangkat; audio dari cache 44–111 ms (satu 998 ms); 7.210 sinyal level; mulut: suara keras → terbuka 84% (n=746), hening → diam 97% (n=334). Catatan: sampel diambil lewat DevTools dari komputer (±100 ms), jadi mulut & level tidak selalu terbaca pada saat yang persis sama. |
 | Belum diuji | penilaian telinga pengembang atas narasi di HP; kalimat dinamis (jawaban mode biasa) dibuat saat diucapkan ±7–12 dtk |
 
+## 20. PHASE 3 — finalisasi arsitektur suara + staging (5 Desember 2026)
+### Perbaikan & hasil uji
+| Bagian | Perubahan | Bukti |
+|---|---|---|
+| A1 Cache narasi | Hanya 124 kalimat naskah disimpan di disk; kalimat dinamis hanya di memori (maks. 20); berkas non-naskah/.tmp dihapus saat backend lab menyala | pytest `test_dynamic_text_never_written_to_disk_and_purge_keeps_script`; cache 124/124, 0 berkas non-naskah ditemukan |
+| A2 Variabel debug | `window.__liveConv/__narrator/__liveLab/__liveConvTest` hanya bila `sessionStorage.kb_lab_debug=1` (`src/lab/live/debug.js`); produksi tidak memuat src/lab | pemindai build 14 penanda: bersih |
+| A3 Sambung ulang | Bug: proses sambung ulang paralel (onClose percobaan gagal ikut memicu) & GoAway membuka sesi baru sebelum menutup yang lama → beberapa siklus RECONNECTING/ENDED. Perbaikan: satu proses, percobaan gagal diabaikan, GoAway = tutup lalu lanjutkan dengan handle | `e2e/live-resilience.e2e.mjs` **10/10**: putus koneksi, GoAway, token kedaluwarsa (token baru + handle), internet mati→hidup (pesan "Internet terputus…"), konteks "rusuk 7 cm" tetap diingat di semua kasus, getUserMedia 1×, 1 aliran mikrofon |
+| A4 Mute | Penyebab terbukti: (1) sambung ulang paralel bisa mengakhiri sesi → mikrofon dilepas → tombol nonaktif; (2) tombol memang nonaktif ±130 ms antara "tersambung" dan "mikrofon siap" (normal) | mute **10/10** putaran (termasuk setelah sambung ulang & setelah disela); setelah sesi berakhir: nonaktif, 0 byte |
+| A5 Hemat data | Gerbang hening (`silenceGate.js`): pra-ucapan 320 ms, jeda tutup 1,2 dtk, lantai bising persentil-20 (5 dtk), `audioStreamEnd`; sakelar "Hemat data" (bawaan aktif) | `e2e/live-datasaver.e2e.mjs` **4/4**: 1.249 KB → 548 KB per 40 dtk (**hemat 56%**), transkrip identik (kata pertama tidak terpotong), Bu Sari tetap menjawab (jeda 1,58 → 1,42 dtk). Belum divalidasi dengan ucapan sungguhan di ruangan bising (HP). |
+| A6 Adaptor penyedia | `src/lab/live/providers/gemini.js` (getCredential, openSession); hook tidak lagi mengimpor Gemini | Vitest 110/110, E2E Live tetap lulus |
+| B Staging | Preview Vercel: backend tanpa Supabase (data fiktif /tmp) kecuali `STAGING_USE_SUPABASE=1`; CORS regex hanya domain Preview frontend; frontend Preview → backend Preview branch sama (`previewApiUrl`, gagal aman `.invalid`) | pytest `test_staging.py` 4/4; Vitest `previewApi.test.js`; simulasi build Preview → `kubus-balok-api-git-stg-rizki-ae58.vercel.app`; backend produksi menolak origin Preview (preflight 400) |
+
+### Regresi akhir
+pytest **123/123** · Vitest **110/110** · build produksi + pemindai lulus · E2E lama: legacy **38/38**, v3 **33/33**, rig **10/10**, v2 **31/33** (D7/F4 = kegagalan lama sejak sebelum PHASE 1, bukan regresi) · E2E Live lokal: narasi **8/8**, percakapan **25/25**, ketahanan **10/10**, hemat data **4/4** · hash: hanya 5 file yang disetujui berubah; data/soal/login/tutor Groq/Supabase tidak berubah.
+
+### Pengukuran HP (Vivo Y35, Android 14) — yang benar-benar terukur
+| Skenario | Hasil |
+|---|---|
+| S0 halaman kelas diam (60 dtk) | CPU Chrome rata-rata 13,4% (maks 79%; skala 800% = 8 inti), RAM (RES, semua proses Chrome) rata-rata 789 MB, maks 840 MB, 6 proses |
+| Sebelumnya (uji HP 4 Des) | Live: jeda ucapan→suara 0,7–1,4 dtk, latensi keluaran 37 ms, data ±1,2–2,1 MB/menit (tanpa hemat data); narasi video: 17 kalimat, audio cache 44–111 ms |
+| Baterai, S1 (video), S2 (Live) | **Tidak terukur**: simulasi "tidak mengisi daya" (`dumpsys battery unplug`) memutus koneksi USB debugging di Vivo Y35; HP perlu `dumpsys battery reset` + `settings put global stay_on_while_plugged_in 0` (atau restart HP) |
+
+### Staging online
+Branch `stg` (commit 8cea072) → Vercel Preview **berhasil dibangun** (kedua proyek). URL: `https://belajar-kubus-balok-git-stg-rizki-ae58.vercel.app` & `https://kubus-balok-api-git-stg-rizki-ae58.vercel.app` → saat ini **HTTP 302 (Vercel Authentication / Deployment Protection)**, jadi uji online belum bisa dijalankan. Produksi tidak berubah (`main` = 4d45a59; health `supabase`+`groq`; 14 endpoint, tanpa `/api/lab`).
+
