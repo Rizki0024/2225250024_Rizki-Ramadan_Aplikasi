@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:lab": "vite --mode lab",
     "build": "vite build",
+    "postbuild": "node scripts/check-no-lab.mjs",
     "preview": "vite preview",
     "test": "vitest run"
   },
@@ -19,6 +21,7 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "@google/genai": "3.6.1",
     "@vitejs/plugin-react": "^6.3.0",
     "vite": "^8.3.8",
     "vitest": "^5.1.0"

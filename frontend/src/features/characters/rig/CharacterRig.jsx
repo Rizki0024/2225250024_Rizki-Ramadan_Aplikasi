@@ -2,7 +2,7 @@
 // sinkron bibir per kata, napas idle, dan cross-fade antar-pose. Lihat docs/character-assets.md.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { faceState, frameBox, REGIONS, regionMask, resolvePose, stageStyle, visemeForWord } from './rigLogic.js';
+import { faceState, frameBox, REGIONS, regionMask, resolvePose, stageStyle, trackPeak, visemeForLevel, visemeForWord } from './rigLogic.js';
 import './rig.css';
 
 /** Berkedip acak setiap 2,8–6 detik: setengah → tertutup → setengah. */
@@ -50,6 +50,40 @@ function useLipSync(speaking) {
   return viseme;
 }
 
+/**
+ * Sinkron bibir dari INTENSITAS audio yang benar-benar diputar (event kb:speech type "level", dikirim pemutar
+ * Gemini Live dari AnalyserNode). Tidak bergantung pada prop `speaking`; tanpa event "level" selalu null,
+ * sehingga perilaku lama (sinkron per kata) tidak berubah. Level 0 / type "end" → mulut langsung tertutup.
+ */
+function useLevelLipSync() {
+  const [state, setState] = useState({ active: false, viseme: null });
+  useEffect(() => {
+    let peak = 0;
+    let current = null;
+    let active = false;
+    let idleTimer;
+    const set = (a, v) => {
+      if (a === active && v === current) return;
+      active = a; current = v;
+      setState({ active: a, viseme: v });
+    };
+    const onSpeech = (e) => {
+      const { type, level } = e.detail || {};
+      if (type === 'end') { clearTimeout(idleTimer); set(false, null); return; }
+      if (type !== 'level') return;
+      const lv = Number(level) || 0;
+      peak = trackPeak(peak, lv);
+      set(true, visemeForLevel(lv, peak, current));
+      // Tanpa sinyal level selama 1,5 dtk → kembali ke mesin lama (sinkron kata).
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => set(false, null), 1500);
+    };
+    window.addEventListener('kb:speech', onSpeech);
+    return () => { clearTimeout(idleTimer); window.removeEventListener('kb:speech', onSpeech); };
+  }, []);
+  return state;
+}
+
 function PoseLayer({ manifest, base, poseName, face }) {
   const pose = manifest.poses[poseName];
   return (
@@ -68,8 +102,11 @@ function PoseLayer({ manifest, base, poseName, face }) {
 export default function CharacterRig({ manifest, base, expression = 'neutral', pose = 'idle', speaking = false, size = 220, facing = 'right', framing = 'frame', title = 'Bu Sari, guru virtual' }) {
   const poseName = resolvePose(manifest, pose);
   const blink = useBlink(true);
-  const viseme = useLipSync(speaking);
-  const face = faceState(manifest, poseName, { expression, blink, viseme });
+  const wordViseme = useLipSync(speaking);
+  const level = useLevelLipSync();
+  // Saat audio Live memberi sinyal level, HANYA level yang menggerakkan mulut (tanpa kepakan berkala mesin lama).
+  const viseme = level.active ? level.viseme : wordViseme;
+  const face = faceState(manifest, poseName, { expression, blink, viseme, levelDriven: level.active });
   const preloaded = useRef(false);
   const frame = frameBox(manifest, framing);
 

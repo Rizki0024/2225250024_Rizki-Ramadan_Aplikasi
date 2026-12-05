@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { Suspense, useEffect } from 'react';
 import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom';
 import { AnimatePresence, MotionConfig } from 'motion/react';
 import { AuthProvider } from './hooks/useAuth.jsx';
@@ -22,6 +22,8 @@ import Profile from './pages/Profile.jsx';
 import Settings from './pages/Settings.jsx';
 import CharacterGallery from './pages/CharacterGallery.jsx';
 import RigTuner from './pages/RigTuner.jsx';
+// Lab Gemini Live: hanya ada saat `npm run dev` + VITE_LIVE_LAB=1; di build produksi LiveLabPage = null (vite.config.js).
+import { LiveLabPage } from '@live-lab';
 
 const guard = (el) => <RequireAuth>{el}</RequireAuth>;
 
@@ -59,6 +61,7 @@ function AnimatedRoutes() {
         <Route path="/petunjuk" element={guard(<Guide />)} />
         <Route path="/karakter" element={<CharacterGallery />} />
         <Route path="/karakter/rig" element={<RigTuner />} />
+        {LiveLabPage ? <Route path="/lab/live" element={<Suspense fallback={null}><LiveLabPage /></Suspense>} /> : null}
         <Route path="*" element={<NotFound />} />
       </Routes>
     </AnimatePresence>

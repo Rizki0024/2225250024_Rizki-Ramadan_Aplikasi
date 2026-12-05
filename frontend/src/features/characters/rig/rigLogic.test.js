@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allImages, faceState, regionMask, resolvePose, validateManifest, visemeForWord, frameBox, stageStyle } from './rigLogic.js';
+import { allImages, faceState, regionMask, resolvePose, validateManifest, visemeForWord, frameBox, stageStyle, visemeForLevel, trackPeak, LEVEL_SILENCE } from './rigLogic.js';
 
 const manifest = {
   width: 1024, height: 1536,
@@ -67,3 +67,38 @@ describe('rig karakter raster', () => {
     expect(regionMask({ x: 1, y: 1, w: 10, h: 10, mask: 'baked' }, 1024, 1536)).toEqual({});
   });
 });
+
+describe('gerak bibir dari level audio (Gemini Live)', () => {
+  it('hening atau sangat pelan → mulut tertutup (tanpa gerak palsu)', () => {
+    expect(visemeForLevel(0, 0.3)).toBe(null);
+    expect(visemeForLevel(LEVEL_SILENCE / 2, 0.3)).toBe(null);
+    expect(visemeForLevel(Number.NaN, 0.3)).toBe(null);
+  });
+
+  it('mengikuti intensitas: sedang → open, keras → wide', () => {
+    expect(visemeForLevel(0.03, 0.3)).toBe(null); // 10% puncak
+    expect(visemeForLevel(0.1, 0.3)).toBe('open'); // 33%
+    expect(visemeForLevel(0.25, 0.3)).toBe('wide'); // 83%
+  });
+
+  it('histeresis mencegah mulut bergetar di sekitar ambang', () => {
+    expect(visemeForLevel(0.16, 0.3, null)).toBe('open'); // 53%: < 60% (masuk wide), ≥ 22% → open
+    expect(visemeForLevel(0.05, 0.3, 'open')).toBe('open'); // 17% ≥ 15% batas keluar
+    expect(visemeForLevel(0.05, 0.3, null)).toBe(null); // 17% < 22% batas masuk
+    expect(visemeForLevel(0.15, 0.3, 'wide')).toBe('wide'); // 50% ≥ 45% batas keluar wide
+  });
+
+  it('mode level: hening = mulut tertutup; tanpa mode level perilaku lama tetap', () => {
+    expect(faceState(manifest, 'explain', { expression: 'explaining' }).mouth).toBe('open'); // lama: ekspresi menjelaskan
+    expect(faceState(manifest, 'explain', { expression: 'explaining', levelDriven: true }).mouth).toBe(null);
+    expect(faceState(manifest, 'explain', { expression: 'explaining', levelDriven: true, viseme: 'wide' }).mouth).toBe('wide');
+    expect(faceState(manifest, 'explain', { expression: 'happy', blink: 'closed', levelDriven: true })).toEqual({ eyes: 'closed', mouth: null });
+  });
+
+  it('puncak berjalan naik cepat, turun perlahan, punya batas bawah', () => {
+    expect(trackPeak(0.05, 0.3)).toBe(0.3);
+    expect(trackPeak(0.3, 0)).toBeCloseTo(0.2976, 4);
+    expect(trackPeak(0, 0)).toBe(0.04);
+  });
+});
+

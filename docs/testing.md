@@ -275,3 +275,86 @@ Perbaikan: aturan 10 memperjelas bahwa pertanyaan tentang Bu Sari bukan di luar 
 Diagnosis: `/api/health` backend OK, tetapi `/api/auth/login` → 503. Domain proyek Supabase tidak dikenali DNS (juga lewat 8.8.8.8) → proyek Supabase gratis di-*pause* karena tidak aktif ±7 hari (uji terakhir 19 Nov). Pemulihan: *Restore project* di dashboard Supabase (oleh pengembang).
 Pencegahan: endpoint `/api/keepalive` (query ringan tanpa cache ke `materials`, dilindungi `CRON_SECRET`) + Vercel Cron harian di `backend/vercel.json`. pytest **88/88** (+3 `test_keepalive.py`: wajib rahasia bila diisi, 503 saat database dijeda, ping tanpa cache).
 Hasil setelah *Restore* + deploy: login KB-001 200, materi 200, riwayat 200; `/api/keepalive` tanpa rahasia → 401 (CRON_SECRET aktif). Jadwal cron dicek pengembang di Vercel → Settings → Cron Jobs.
+
+## 16. Lab Gemini Live — PHASE 1 (4 Desember 2026)
+Batas: hanya lokal, pengembang dewasa, tidak masuk build produksi (lihat `docs/live-lab.md`). Baseline regresi: commit `4d45a59`.
+
+| Uji | Hasil |
+|---|---|
+| Hash 119 file pembelajaran beku (materi, soal, halaman, alur kelas, login, riwayat, tutor Groq, Supabase, karakter) | **Tidak ada yang berubah** |
+| Snapshot API lokal (4 pelajaran, 4 materi, 4 soal evaluasi publik) | **Identik**; satu-satunya beda adalah `position` soal yang memang diacak per percobaan. Kunci jawaban tidak ada di respons publik. |
+| Endpoint API saat lab mati | 14 endpoint yang sama; tidak ada `/api/lab/*` |
+| Build produksi + pemindai `check-no-lab` | Lulus (6 file bersih, 10 penanda). Juga lulus dengan `VITE_LIVE_LAB=1` (build mengabaikannya). |
+| Pagar build (uji negatif) | Impor paksa `src/lab/live/index.js` dan `liveSession.js` → **build ditolak** oleh `live-lab-build-guard`; penanda disusupkan ke `dist/` → pemindai **gagal (exit 1)** |
+| Bundle produksi vs baseline | Aset & ukuran sama; JS utama berbeda **satu token `null`** (anak rute lab yang kosong); CSS identik |
+| pytest | **108/108** (88 lama + 20 `test_live_lab.py`: pagar Vercel/Supabase/kunci/kode akses/localhost/proxy, isi token terkunci, waktu token, suara dikenal, konteks pelajaran, pembatas, galat Google tanpa membocorkan kunci, daftar suara) |
+| Vitest | **75/75** (66 lama + 9 lab: PCM, base64, normalisasi pesan) |
+| E2E lama | legacy **38/38**, v3 **33/33**, rig **10/10**, v2 **31/33** — D7/F4 gagal **juga pada kode baseline `4d45a59`** (uji A/B, port & backend sama, 2× masing-masing) → bukan regresi; penyebab: tes menekan "Jeda" tepat di batas antarbaris (jeda di tengah baris terbukti berfungsi) |
+| Desktop lab tanpa kunci (`e2e/lab-pipeline.e2e.mjs`) | **17/17**: halaman lab, peringatan 18+/privasi, backend menolak tanpa kunci, mikrofon palsu Chromium → PCM16 16 kHz (640 sampel/40 ms), level, mute, peredam gema aktif, pemutar 24 kHz, level RMS dari audio asli, flush 0,3 ms, idle; izin ditolak (simulasi) & tak didukung → pesan jelas |
+| Android / Vivo Y35 | **Belum diuji** |
+
+### 16b. Perbaikan cara menjalankan + uji Gemini sungguhan (4 Desember 2026)
+Kendala pengembang: perintah dokumentasi bergaya Bash (`SUPABASE_URL= … uvicorn`) **tidak berjalan di PowerShell**
+("The term 'SUPABASE_URL=' is not recognized"); tanpa itu `SUPABASE_URL` dari `.env` aktif sehingga `lab_blockers()` menolak
+("Supabase aktif"); dan port 8000 masih dipakai backend biasa (mode Supabase). Perbaikan: `backend/scripts/run_lab.py`
+(lintas shell; Supabase dikosongkan hanya untuk proses lab, data `.localdata-lab`, 127.0.0.1, cek port terpakai) dan
+`npm run dev:lab` (mode Vite `lab`). pytest `test_run_lab.py` **2/2**; dijalankan dari PowerShell → `Lab Gemini Live AKTIF`, storage `local`.
+
+Uji nyata dengan kunci pengembang (backend lab di port 8010 karena 8000 dipakai backend pengembang):
+| Uji | Hasil |
+|---|---|
+| Daftar suara perempuan (`GET /v1beta/voices`, gender=female, id-ID) | 3 suara id-ID: `id-id-podcaster-2`, `id-id-storyteller-1`, `id-id-tutor-1` ("55-year-old Math Tutor from Jakarta, Standard Indonesian… warm, gentle") |
+| Token sementara | 200, `auth_tokens/…`, model `gemini-4-live`, kedaluwarsa 30 menit |
+| `e2e/live-lab.e2e.mjs` dengan `id-id-tutor-1` | **7/7**: tersambung 3,7 dtk; teks → suara pertama **690 ms**; 19,9 dtk audio 24 kHz; transkrip keluar Bahasa Indonesia sesuai materi ("Halo, saya Bu Sari, guru virtual matematika kamu. Kubus memiliki enam sisi…"); audio masuk 18,8 dtk → VAD `userStart`/`userEnd` + transkrip masuk terbaca → Bu Sari menjawab dengan suara (jeda ±1,0 dtk setelah ucapan selesai); tanpa galat |
+| Catatan jujur | Sesi B diminta mengucapkan sebuah pertanyaan, tetapi Bu Sari malah menjelaskan konsep; jadi "suara pengguna" di sesi C berisi penjelasan, bukan pertanyaan. Jalur audio masuk tetap terbukti (transkrip + VAD + jawaban). Kealamian suara **belum dinilai** — harus didengar pengembang. |
+| Android / Vivo Y35 | Belum diuji |
+
+
+## 17. Lab Gemini Live — PHASE 2: mode Live di "Tanya Bu Sari" (4 Desember 2026)
+Perubahan pada file beku hanya pada 4 file yang disetujui (tambahan saja): `AskPanel.jsx`, `CharacterRig.jsx`, `rigLogic.js`, `rigLogic.test.js`. 115 file beku lain identik (hash).
+
+Temuan & perbaikan selama pengujian:
+- `LIVE_VOICE` terbukti terbaca oleh proses baru (`'id-id-tutor-1'`); backend lab pengembang yang dinyalakan 14:36 belum memuatnya karena `.env` diubah 14:43 → perlu dinyalakan ulang.
+- Sambung ulang dengan token terkunci penuh ditolak Google ("Token has been used too many times") → token kini memakai `fieldMask` (semua field terkunci kecuali `sessionResumption`). Uji nyata: klien yang mencoba mengganti instruksi ("bajak laut, bahasa Inggris") & suara tetap mendapat Bu Sari berbahasa Indonesia; setelah koneksi diputus dan disambung dengan token sama + handle, Bu Sari ingat konteks ("rusuk 7 cm").
+- Gerak mulut: kepakan berkala mesin lama (140 ms) sempat aktif saat hening karena `Classroom.jsx` mengirim `speaking=true` selama menjawab → selama sinyal level Live aktif, hanya level yang menggerakkan mulut; saat hening mulut tertutup (bukan bentuk ekspresi "explaining").
+- "Disela" tidak tertandai karena Gemini menyelesaikan teks sebelum audio selesai diputar dan `flush()` memicu AUDIO_IDLE lebih dulu → event menyela/Stop membawa tanda `barge`/`playing`.
+- PowerShell `$env:X=""` menghapus variabel sehingga backend uji 8020 sempat membaca Supabase dari `.env`; dihentikan sebelum uji apa pun dijalankan (hanya `/api/health`), lalu dijalankan ulang lewat Bash dengan `storage: local`.
+
+| Uji | Hasil |
+|---|---|
+| pytest | **110/110** (+2 `test_run_lab.py`; `test_live_lab.py` memeriksa `fieldMask`) |
+| Vitest | **91/91** (+20 `conversation.test.js`, +5 gerak bibir level & `faceState` mode level di `rigLogic.test.js`) |
+| Build produksi + pemindai (14 penanda, termasuk `Mode Live (lab)`, `live-toggle`, `sessionResumption`) | Lulus; teks/sakelar Live tidak ada di bundle |
+| Bundle vs baseline `4d45a59` | Aset & CSS identik; JS utama +876 byte (pendengar level mulut di rig — tanpa event `level` tidak aktif) |
+| Snapshot API (lokal) | Materi/naskah & soal evaluasi **identik** |
+| E2E lama (server non-lab 5181/8020) | legacy **38/38**, v3 **33/33**, rig **10/10**, v2 **31/33** (D7/F4 sama dengan baseline; tanya-jawab lama F1–F3 lulus) |
+| `e2e/live-conversation.e2e.mjs` (Gemini sungguhan, halaman kelas, mikrofon palsu = suara Bu Sari) | **25/25 tiga kali berturut-turut**: satu sesi walau tombol ditekan berulang; transkrip pengguna & Bu Sari terpisah dari server; jeda akhir suara di mikrofon → suara Bu Sari 1,0–2,8 dtk; mulut `base/open/wide` mengikuti level (suara keras → terbuka 93–100%, hening → tertutup 100%); menyela → audio lama dihentikan seketika (flush lokal 0 ms) + `interrupted` server, label "Disela"; mute (+0 byte) / unmute; Stop → mulut diam 0 ms, 9–13 potongan sisa diabaikan, label "Dihentikan"; Akhiri → +0 byte, mulut diam; hapus riwayat; mode lama tetap menjawab; izin ditolak (simulasi) → pesan jelas + tetap bisa mengetik |
+| Catatan jujur | Pada 1 dari 5 putaran awal (sebelum perbaikan "Disela"), tombol mute sempat nonaktif setelah penyelaan; penyebab belum ditemukan dan tidak muncul lagi di 3 putaran berikutnya. Jalur sambung ulang di antarmuka (GoAway ±10 menit / koneksi putus) belum diuji otomatis — mekanismenya terbukti di eksperimen API. Mikrofon & speaker sungguhan (gema), Android/Vivo Y35, baterai & data belum diuji. |
+
+## 18. Uji HP sungguhan — Vivo Y35 (V2205), Android 14, Chrome 158 (4 Desember 2026)
+Koneksi: USB debugging + `adb reverse` (frontend/scripts/android-lab.ps1); pemantauan lewat DevTools (`e2e/phone-live.mjs`, hanya tab localhost:5173). Mikrofon & speaker HP sungguhan, tanpa headset, penguji dewasa (pengembang).
+
+| Temuan | Data |
+|---|---|
+| Halaman lab di HP | secure context (localhost), getUserMedia & AudioWorklet tersedia, layar 392×745 |
+| Mode audio Android saat mikrofon aktif | `MODE_IN_COMMUNICATION` (dipasang Chrome untuk peredam gema) → suara diputar lewat volume panggilan (speaker 6/6, sudah maksimum) → terdengar kecil. Ditambah penguat volume 1–3× dengan pembatas (bawaan 2×) dan pilihan peredam gema. |
+| Uji 1 (16.24) | jeda akhir ucapan → suara 0,7–1,4 dtk; mulut: suara keras→terbuka 99% (n=415), hening→diam 100%, mendengarkan→diam 100%; latensi keluaran 37 ms; ±1,2 MB/menit; **menyela 0×** |
+| Penyebab menyela gagal | Opsi "Jeda mikrofon saat Bu Sari berbicara" aktif (tersimpan di HP) → level mikrofon saat Bu Sari bicara = 0,000 (n=1089): suara pengguna tidak dikirim. Perbaikan: peringatan jelas di panel saat opsi aktif; skrip uji mematikannya. |
+| Uji A ulang (16.46; peredam gema aktif, volume 2×, opsi jeda mikrofon mati) | **menyela berhasil**: server mendeteksi ucapan saat Bu Sari berbicara (`USER_START` + `interrupted`), audio dihentikan, jawaban ditandai "Disela", Bu Sari menanggapi ("Baik, silakan … saya tunggu di sini"). Pendeteksi perangkat (mode uji) memicu pada saat yang sama (mic 0,21 vs lantai 0,0016); 0 pemicu palsu. Sisa gema setelah peredam: p90 0,008, p99 0,013 saat pengguna diam; suara pengguna 0,10–0,30. Mulut: 91% terbuka saat keras, 100% diam saat hening/mendengarkan. |
+| Belum diuji di HP | sesi > 10 menit (sambung ulang), baterai, peredam gema mati (putaran B), halaman video |
+
+## 19. Narasi kelas & video dengan suara Gemini (lab, 4–5 Desember 2026)
+Persetujuan pengembang: mengubah `speech.js` (colokan mesin suara) untuk narasi lab. Produksi tidak berubah (pemindai 14 penanda lulus; tidak ada jejak narasi di bundle).
+
+| Uji | Hasil |
+|---|---|
+| Gemini TTS `gemini-3.8-flash-tts` + suara `id-id-tutor-1` | Berhasil (PCM 24 kHz, ±7,5 dtk per kalimat), tetapi **kuota gratis 10 permintaan/hari/model** (pesan resmi Google) → hanya cadangan |
+| Gemini Live sebagai pengisi suara | Instruksi "NASKAH di system instruction + pesan Mulai": 3/3 kalimat dibaca persis (transkrip 100% cocok). Varian lain menambah pengantar ("Mohon maaf, sebagai Bu Sari…") → ditolak verifikasi |
+| Pembuatan semua narasi | **124/124** kalimat (85 baris naskah + cek pemahaman + penutup), 0 gagal setelah pencocok angka/simbol diperbaiki ("25" = "dua puluh lima", "×" = "kali", "2.400" = "dua ribu empat ratus"); ±10 dtk/kalimat |
+| pytest | **118/118** (+8 `test_live_lab_tts.py`: cache, model cadangan, verifikasi transkrip, angka/simbol, pagar endpoint) |
+| Vitest | **102/102** (+4 `narrator.test.js`: aktif bila ada kode akses, selesai → "end", batal → "cancel" tanpa menutup kalimat berikutnya, gagal → suara perangkat) |
+| `e2e/narration.e2e.mjs` (desktop, Gemini sungguhan, lab) | **8/8**: kelas & video dibacakan suara Gemini; mulut mengikuti audio; Jeda tidak melompat kalimat; maju setelah audio selesai; 0× jatuh ke suara perangkat; audio dari cache 25–94 ms; narasi dimatikan → perilaku lama |
+| E2E lama (server non-lab) | legacy **38/38**, v3 **33/33**, rig **10/10**, v2 **31/33** (D7/F4 sama dengan baseline) |
+| HP Vivo Y35 (Android 14, Chrome, `e2e/phone-video.mjs`, video kubus ±2,5 menit, pengguna menekan Putar) | **17 kalimat** dibacakan suara Gemini, **0×** jatuh ke suara perangkat; audio dari cache 44–111 ms (satu 998 ms); 7.210 sinyal level; mulut: suara keras → terbuka 84% (n=746), hening → diam 97% (n=334). Catatan: sampel diambil lewat DevTools dari komputer (±100 ms), jadi mulut & level tidak selalu terbaca pada saat yang persis sama. |
+| Belum diuji | penilaian telinga pengembang atas narasi di HP; kalimat dinamis (jawaban mode biasa) dibuat saat diucapkan ±7–12 dtk |
+

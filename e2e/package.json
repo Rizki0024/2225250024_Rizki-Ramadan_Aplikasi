@@ -6,7 +6,10 @@
     "legacy": "node legacy.e2e.mjs shots",
     "v2": "node v2.e2e.mjs shots",
     "v3": "node v3.e2e.mjs shots",
-    "rig": "node rig.e2e.mjs shots"
+    "rig": "node rig.e2e.mjs shots",
+    "lab": "node lab-pipeline.e2e.mjs",
+    "live": "node live-lab.e2e.mjs",
+    "conversation": "node live-conversation.e2e.mjs"
   },
   "devDependencies": {
     "playwright": "^1.56.0"
