@@ -5,7 +5,9 @@ import Icon from '../components/Icon.jsx';
 import { ErrorBox, Loading, Modal, ProgressBar } from '../components/common.jsx';
 import QuestionBody from '../features/quiz/QuestionBody.jsx';
 import StagedQuestion, { stagedFilled, stagedInputs, stagedInvalid } from '../features/quiz/StagedQuestion.jsx';
-import { mergeSavedAnswers, submitWithRecovery } from '../features/quiz/evaluationSubmit.js';
+import {
+  evaluationArchiveKey, isOutdatedEvaluation, mergeSavedAnswers, submitWithRecovery,
+} from '../features/quiz/evaluationSubmit.js';
 import { formatClock, useCountdown } from '../hooks/useCountdown.js';
 import { api } from '../services/api.js';
 import { parseNumber } from '../utils/number.js';
@@ -51,6 +53,7 @@ export function EvaluationSession() {
   const [loadError, setLoadError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(null);
+  const [archivedLegacy, setArchivedLegacy] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const submittedRef = useRef(false);
   const startedRef = useRef(false); // cegah dua permintaan start bersamaan
@@ -85,7 +88,19 @@ export function EvaluationSession() {
 
   const start = useCallback(async () => {
     setLoadError(null);
-    const saved = load(CURRENT_KEY);
+    let saved = load(CURRENT_KEY);
+    if (isOutdatedEvaluation(saved)) {
+      const legacyKey = evaluationArchiveKey(student.code, saved.attemptId || 'unknown');
+      const snapshot = { ...saved, archivedAt: Date.now() };
+      save(legacyKey, snapshot);
+      if (load(legacyKey)?.archivedAt !== snapshot.archivedAt) {
+        setLoadError(new Error('Jawaban evaluasi lama belum berhasil diamankan di perangkat. Coba kosongkan sedikit ruang penyimpanan, lalu muat ulang.'));
+        return;
+      }
+      remove(CURRENT_KEY);
+      saved = null;
+      setArchivedLegacy(true);
+    }
     // Evaluasi lama yang waktunya habis saat offline: kumpulkan dulu.
     if (saved && saved.deadline <= Date.now()) {
       setState(saved);
@@ -110,7 +125,7 @@ export function EvaluationSession() {
         setLoadError(e);
       }
     }
-  }, [submit, CURRENT_KEY]);
+  }, [submit, CURRENT_KEY, student.code]);
 
   useEffect(() => {
     if (startedRef.current) return;
@@ -149,6 +164,7 @@ export function EvaluationSession() {
 
   return (
     <Page title="Evaluasi" back="/beranda">
+      {archivedLegacy ? <div className="alert info small">Jawaban evaluasi versi lama disimpan di perangkat dan tidak dikirim sebagai nilai. Kamu sekarang memakai soal evaluasi terbaru.</div> : null}
       {state.resumed ? <div className="alert info small">Melanjutkan evaluasi sebelumnya. Waktu tetap berjalan.</div> : null}
       <div className="stack">
         <div className="panel-head">

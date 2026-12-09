@@ -50,6 +50,27 @@ def test_start_resumes_open_attempt(client, auth):
     assert [q["id"] for q in a["questions"]] == [q["id"] for q in b["questions"]]
 
 
+def test_start_replaces_open_attempt_from_old_question_bank(client, auth, app):
+    first = client.post("/api/evaluations/start", headers=auth).json()
+    repo = app.state.repo
+    old_questions = [q for q in repo.list_all_questions()
+                     if q.get("usage") == "evaluasi" and not q.get("is_active")]
+    assert len(old_questions) == 10
+    repo.update_attempt(first["attempt_id"], {
+        "question_order": [{"id": q["id"], "options": [o["id"] for o in q.get("options") or []]}
+                            for q in old_questions],
+        "total_questions": len(old_questions),
+        "expires_at": (datetime.now(timezone.utc) + timedelta(minutes=10)).isoformat(),
+    })
+
+    current = client.post("/api/evaluations/start", headers=auth).json()
+    student_id = client.get("/api/auth/me", headers=auth).json()["id"]
+    old_attempt = repo.get_attempt(first["attempt_id"], student_id)
+    assert current["attempt_id"] != first["attempt_id"]
+    assert current["resumed"] is False and len(current["questions"]) == 4
+    assert old_attempt["status"] == "expired"
+
+
 def test_concurrent_start_creates_single_attempt(client, auth):
     from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor(max_workers=4) as pool:

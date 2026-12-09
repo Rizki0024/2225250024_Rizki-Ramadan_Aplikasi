@@ -83,6 +83,13 @@ def _lock_for(student_id: str) -> threading.Lock:
         return _start_locks.setdefault(student_id, threading.Lock())
 
 
+def _attempt_matches_questions(attempt: dict, questions: list[dict]) -> bool:
+    """Hanya lanjutkan sesi bila bank soal aktif masih sama dengan saat sesi dibuat."""
+    attempt_ids = [item.get("id") for item in attempt.get("question_order") or []]
+    current_ids = [question["id"] for question in questions]
+    return len(attempt_ids) == len(current_ids) and set(attempt_ids) == set(current_ids)
+
+
 def start(repo: Repository, settings: Settings, student_id: str) -> dict:
     """Satu siswa hanya boleh punya satu evaluasi berjalan; permintaan bersamaan diserialkan."""
     with _lock_for(student_id):
@@ -92,14 +99,16 @@ def start(repo: Repository, settings: Settings, student_id: str) -> dict:
 def _start(repo: Repository, settings: Settings, student_id: str) -> dict:
     now = now_utc()
     open_attempt = repo.find_open_evaluation(student_id)
-    if open_attempt and parse_dt(open_attempt["expires_at"]) > now:
+    questions = repo.list_evaluation_questions()
+    if not questions:
+        raise HTTPException(503, "Soal evaluasi belum tersedia. Hubungi guru.")
+
+    if (open_attempt and parse_dt(open_attempt["expires_at"]) > now
+            and _attempt_matches_questions(open_attempt, questions)):
         attempt, resumed = open_attempt, True
     else:
-        if open_attempt:  # sudah lewat waktu dan belum dikirim
+        if open_attempt:  # kedaluwarsa atau berasal dari bank soal versi lama
             repo.update_attempt(open_attempt["id"], {"status": "expired"}, only_if_status=["in_progress"])
-        questions = repo.list_evaluation_questions()
-        if not questions:
-            raise HTTPException(503, "Soal evaluasi belum tersedia. Hubungi guru.")
         attempt = repo.create_attempt({
             "student_id": student_id, "mode": "evaluasi", "status": "in_progress",
             "question_order": build_order(questions), "total_questions": len(questions),

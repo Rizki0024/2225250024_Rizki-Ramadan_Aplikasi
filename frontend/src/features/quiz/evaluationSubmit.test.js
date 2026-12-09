@@ -1,5 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
-import { buildEvaluationPayload, mergeSavedAnswers, submitWithRecovery } from './evaluationSubmit.js';
+import {
+  buildEvaluationPayload, evaluationArchiveKey, isOutdatedEvaluation, mergeSavedAnswers, submitWithRecovery,
+} from './evaluationSubmit.js';
+
+describe('legacy evaluation sessions', () => {
+  it('recognizes old question banks and uses a per-attempt archive key', () => {
+    expect(isOutdatedEvaluation({ questions: Array.from({ length: 10 }, (_, i) => ({ id: `old-${i}` })) })).toBe(true);
+    expect(isOutdatedEvaluation({ questions: Array.from({ length: 4 }, (_, i) => ({ id: `new-${i}` })) })).toBe(false);
+    expect(evaluationArchiveKey('KB-001', 'attempt-1')).toBe('kb_eval_archive_KB-001_attempt-1');
+  });
+});
 
 describe('buildEvaluationPayload', () => {
   it('memformat jawaban tunggal dan bertahap serta menyaring soal aktif', () => {

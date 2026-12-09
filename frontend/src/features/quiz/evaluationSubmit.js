@@ -1,4 +1,14 @@
 /** Bangun payload jawaban evaluasi sesuai format API; filter ke soal aktif bila tersedia. */
+export const CURRENT_EVALUATION_QUESTION_COUNT = 4;
+
+export function isOutdatedEvaluation(saved, expectedCount = CURRENT_EVALUATION_QUESTION_COUNT) {
+  return Boolean(saved && (!Array.isArray(saved.questions) || saved.questions.length !== expectedCount));
+}
+
+export function evaluationArchiveKey(studentCode, attemptId) {
+  return `kb_eval_archive_${studentCode}_${attemptId}`;
+}
+
 export function buildEvaluationPayload(answers, allowedIds = null) {
   return Object.entries(answers || {})
     .filter(([question_id]) => !allowedIds || allowedIds.has(question_id))
