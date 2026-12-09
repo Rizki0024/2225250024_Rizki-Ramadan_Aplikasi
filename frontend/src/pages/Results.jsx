@@ -34,6 +34,24 @@ export function ResultList() {
   const initialTab = ['evaluasi', 'latihan'].includes(searchParams.get('tab')) ? searchParams.get('tab') : 'semua';
   const [tab, setTab] = useState(initialTab);
   const { data, error, retry } = useLoad(api.attempts);
+  useEffect(() => {
+    const requested = searchParams.get('tab');
+    setTab(['evaluasi', 'latihan'].includes(requested) ? requested : 'semua');
+  }, [searchParams]);
+  useEffect(() => {
+    // Chrome Android can restore this route from its back/forward cache without remounting it.
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') retry();
+    };
+    window.addEventListener('pageshow', refreshWhenVisible);
+    window.addEventListener('focus', refreshWhenVisible);
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+    return () => {
+      window.removeEventListener('pageshow', refreshWhenVisible);
+      window.removeEventListener('focus', refreshWhenVisible);
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
+    };
+  }, [retry]);
   const evals = data?.filter((a) => a.mode === 'evaluasi') || [];
   const practices = data?.filter((a) => a.mode === 'latihan') || [];
   const filtered = data ? (tab === 'evaluasi' ? evals : tab === 'latihan' ? practices : data) : [];
@@ -92,8 +110,8 @@ export function ResultList() {
       {!data && !error ? <Loading /> : null}
       {data && data.length === 0 ? (
         <div className="card center stack">
-          <p>Belum ada riwayat. Yuk mulai dari latihan!</p>
-          <Link className="btn" to="/latihan">Mulai latihan</Link>
+          <p>{tab === 'evaluasi' ? 'Belum ada riwayat evaluasi.' : tab === 'latihan' ? 'Belum ada riwayat latihan.' : 'Belum ada riwayat. Yuk mulai belajar!'}</p>
+          <Link className="btn" to={tab === 'evaluasi' ? '/evaluasi' : '/latihan'}>{tab === 'evaluasi' ? 'Mulai evaluasi' : 'Mulai latihan'}</Link>
         </div>
       ) : null}
       {data && data.length ? (
