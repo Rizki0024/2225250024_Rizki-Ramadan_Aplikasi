@@ -539,3 +539,24 @@ details > summary { cursor: pointer; font-weight: 900; color: var(--blue-700); m
 .rmt-chip { display: inline-block; margin: 0; padding: 3px 10px; border-radius: 999px; background: #fef3c7; color: #92400e; font-size: .8rem; font-weight: 600; }
 
 .bubble-source { margin-top: 6px; font-size: .72rem; font-weight: 600; opacity: .7; }
+
+/* ---- Profil siswa: avatar kartun / foto ---- */
+.avatar-photo { object-fit: cover; padding: 0; }
+.avatar-art { overflow: hidden; padding: 0; background: none; }
+.avatar-art svg { display: block; }
+.topbar-avatar { display: inline-flex; border-radius: 50%; }
+.topbar-avatar .avatar { width: 34px; height: 34px; box-shadow: inset 0 0 0 2px #fff, var(--shadow); }
+.setup-card { max-width: 560px; margin: 16px auto; }
+.profile-form .field { display: flex; flex-direction: column; gap: 6px; border: 0; padding: 0; margin: 0; }
+.profile-form .field-label { font-weight: 800; color: var(--blue-900); }
+.avatar-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.avatar-choice { border: 3px solid transparent; border-radius: 50%; padding: 3px; background: var(--surface); cursor: pointer;
+  display: inline-flex; justify-content: center; box-shadow: var(--shadow); transition: transform .15s ease, border-color .15s ease; }
+.avatar-choice svg { width: 100%; height: auto; max-width: 64px; }
+.avatar-choice:hover { transform: translateY(-2px); }
+.avatar-choice.selected { border-color: var(--blue-600, #2f6bff); }
+.avatar-choice:focus-visible { outline: 3px solid var(--blue-300, #9cc0ff); outline-offset: 2px; }
+.photo-row { display: flex; gap: 12px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+.photo-preview { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; box-shadow: inset 0 0 0 3px #fff, var(--shadow); }
+@media (prefers-reduced-motion: reduce) { .avatar-choice { transition: none; } .avatar-choice:hover { transform: none; } }
+

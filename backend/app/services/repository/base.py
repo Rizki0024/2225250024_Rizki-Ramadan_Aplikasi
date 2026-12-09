@@ -24,6 +24,10 @@ class Repository(ABC):
     @abstractmethod
     def touch_login(self, student_id: str) -> None: ...
 
+    def update_student_profile(self, student_id: str, nickname: str, class_name: str | None) -> dict | None:
+        """Ubah nama & kelas milik siswa itu sendiri (kolom yang sudah ada). Mengembalikan data siswa terbaru."""
+        raise NotImplementedError
+
     # --- konten ---
     @abstractmethod
     def list_materials(self) -> list[dict]: ...
@@ -56,6 +60,14 @@ class Repository(ABC):
     @abstractmethod
     def list_attempts(self, student_id: str) -> list[dict]:
         """Attempt yang sudah dikumpulkan, terbaru dahulu."""
+
+    def list_all_evaluation_attempts(self) -> list[dict]:
+        """Rekap semua attempt evaluasi yang sudah dikumpulkan (khusus guru/admin)."""
+        raise NotImplementedError
+
+    def get_evaluation_attempt_for_admin(self, attempt_id: str) -> dict | None:
+        """Detail satu attempt evaluasi yang sudah dikumpulkan beserta identitas siswa (khusus guru/admin)."""
+        raise NotImplementedError
 
     # --- jawaban ---
     @abstractmethod

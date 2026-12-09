@@ -9,6 +9,7 @@ import { useAuth } from '../hooks/useAuth.jsx';
 import { api } from '../services/api.js';
 import { points, summarize } from '../features/progress/progress.js';
 import Teacher from '../features/characters/BuSari.jsx';
+import StudentAvatar from '../features/profile/Avatar.jsx';
 import { BookArt, ChartArt, ClipboardArt, CubeArt, GamepadArt, TrophyArt } from '../features/illustrations/Illustrations.jsx';
 
 function TeacherIcon() {
@@ -44,6 +45,9 @@ export default function Home() {
     <Page title="Beranda" back={null} header={false}>
       <div className="home-head">
         <button type="button" className="icon-btn" aria-label="Buka menu" onClick={() => setMenu(true)}><Icon name="menu" /></button>
+        <Link to="/pengaturan#profil" className="topbar-avatar" aria-label="Ubah profil" title="Ubah profil">
+          <StudentAvatar student={student} size={44} />
+        </Link>
         <div style={{ flex: 1, minWidth: 0 }}>
           <h1>Halo, {student.nickname}!</h1>
           <span className="sub">Kode: {student.code}{student.class_name ? ` · Kelas ${student.class_name}` : ''}</span>

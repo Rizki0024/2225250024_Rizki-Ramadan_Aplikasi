@@ -43,12 +43,34 @@ export function visemeForWord(word = '') {
   return 'open';
 }
 
+// ---- Gerak bibir dari INTENSITAS audio yang sedang diputar (event kb:speech type "level") ----
+// Hanya intensitas (tertutup → terbuka → lebar); bentuk huruf tidak diketahui dari audio, jadi "o" tidak ditebak.
+export const LEVEL_SILENCE = 0.012; // RMS di bawah ini = hening → mulut tertutup
+const PEAK_FLOOR = 0.04;
+const PEAK_DECAY = 0.992; // per bingkai (±60 bingkai/detik)
+const THRESHOLDS = { open: [0.22, 0.15], wide: [0.6, 0.45] }; // [masuk, keluar] relatif terhadap puncak — histeresis
+
+/** Puncak berjalan (AGC sederhana) agar ambang mengikuti kerasnya suara perangkat. */
+export function trackPeak(peak, level) {
+  return Math.max(PEAK_FLOOR, level, (peak || PEAK_FLOOR) * PEAK_DECAY);
+}
+
+/** Bentuk mulut dari level RMS (0..1) audio yang terdengar. prev = bentuk sebelumnya (untuk histeresis). */
+export function visemeForLevel(level, peak, prev = null) {
+  if (!(level >= LEVEL_SILENCE)) return null;
+  const ratio = level / Math.max(PEAK_FLOOR, peak || 0);
+  const wideIn = prev === 'wide' ? THRESHOLDS.wide[1] : THRESHOLDS.wide[0];
+  if (ratio >= wideIn) return 'wide';
+  const openIn = prev ? THRESHOLDS.open[1] : THRESHOLDS.open[0];
+  return ratio >= openIn ? 'open' : null;
+}
+
 /**
  * Varian aktif per area.
  *  state: { expression, blink: null|'half'|'closed', viseme: null|'open'|'wide'|'o' }
  *  Mengembalikan { eyes: key|null, mouth: key|null } — null = pakai gambar dasar.
  */
-export function faceState(manifest, poseName, { expression = 'neutral', blink = null, viseme = null }) {
+export function faceState(manifest, poseName, { expression = 'neutral', blink = null, viseme = null, levelDriven = false }) {
   const pose = manifest.poses[poseName];
   const has = (region, key) => !!(key && pose?.variants?.[region]?.[key]);
   const exprMap = { ...DEFAULT_EXPRESSIONS, ...(manifest.expressions || {}) };
@@ -58,7 +80,8 @@ export function faceState(manifest, poseName, { expression = 'neutral', blink = 
   if (blink === 'closed' && has('eyes', 'closed')) eyes = 'closed';
   else if (blink === 'half') eyes = has('eyes', 'half') ? 'half' : has('eyes', 'closed') ? 'closed' : eyes;
 
-  let mouth = has('mouth', expr.mouth) ? expr.mouth : null;
+  // levelDriven: mulut digerakkan audio Live → saat hening mulut tertutup (gambar dasar), bukan bentuk ekspresi.
+  let mouth = !levelDriven && has('mouth', expr.mouth) ? expr.mouth : null;
   if (viseme) {
     const order = [viseme, 'open', 'wide', 'o'];
     mouth = order.find((k) => has('mouth', k)) || mouth;

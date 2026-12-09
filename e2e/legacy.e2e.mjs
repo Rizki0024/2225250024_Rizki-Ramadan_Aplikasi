@@ -1,5 +1,7 @@
 // Uji ujung-ke-ujung: frontend (5173) + backend lokal (8000).
 import { chromium, devices } from 'playwright';
+// Profil awal dianggap sudah diisi untuk akun uji (halaman isi profil diuji terpisah di profile.e2e.mjs).
+const PROFILE_DONE = () => { for (const c of ['KB-001', 'KB-002', 'KB-003']) localStorage.setItem(`kb_profile_${c}`, JSON.stringify({ done: true, avatar: null, photo: null })); };
 // Screenshot hanya dokumentasi: skala CSS (ringan di renderer CPU) dan tidak menggugurkan tes bila lambat.
 const shot = (p, o) => p.screenshot({ scale: 'css', timeout: 20000, ...o }).catch(() => console.log('(screenshot dilewati: ' + o.path + ')'));
 
@@ -17,6 +19,7 @@ const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--ena
 
 // ---------------- HP Android (Pixel 7) ----------------
 const ctx = await browser.newContext({ ...devices['Pixel 7'] });
+await ctx.addInitScript(PROFILE_DONE);
 const page = await ctx.newPage();
 page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });
 page.on('pageerror', (e) => consoleErrors.push(`pageerror: ${e.message}`));
@@ -194,6 +197,7 @@ await ctx.close();
 
 // ---------------- Laptop ----------------
 const ctx2 = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+await ctx2.addInitScript(PROFILE_DONE);
 const p2 = await ctx2.newPage();
 p2.on('pageerror', (e) => consoleErrors.push(`pageerror(laptop): ${e.message}`));
 await p2.goto(`${BASE}/masuk`);

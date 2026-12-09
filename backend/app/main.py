@@ -10,7 +10,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.routes import attempts, auth, evaluations, lessons, materials, practice, tutor
+from app.api.routes import admin, attempts, auth, evaluations, lessons, materials, practice, tutor
 from app.core.config import Settings, load_settings
 from app.core.security import LoginLimiter
 from app.services.repository import RepositoryUnavailable, build_repository
@@ -33,6 +33,35 @@ def _validation_message(exc: RequestValidationError) -> str:
     if err.get("type") == "uuid_parsing":
         return "Data tidak ditemukan."
     return f"{field} tidak valid."
+
+
+def _setup_live_lab(app: FastAPI, settings: Settings) -> None:
+    """Lab Gemini Live: route hanya didaftarkan bila SEMUA syarat aman terpenuhi (docs/live-lab.md)."""
+    if not settings.live_lab_enabled:
+        return
+    from app.services.live_lab.config import TOKENS_PER_WINDOW, TTS_PER_WINDOW, WINDOW_SECONDS, lab_blockers
+
+    blockers = lab_blockers(settings)
+    if blockers:
+        log.warning("Lab Gemini Live TIDAK diaktifkan: %s", "; ".join(blockers))
+        return
+    import httpx
+
+    from app.api.routes import live_lab
+
+    app.state.live_lab_http = httpx.Client(timeout=15.0)
+    app.state.live_lab_limiter = TutorLimiter(TOKENS_PER_WINDOW, WINDOW_SECONDS)
+    app.state.live_lab_voices = set()
+    from app.services.live_lab.tts import Narrator
+
+    app.state.live_lab_tts_limiter = TutorLimiter(TTS_PER_WINDOW, WINDOW_SECONDS)
+    app.state.live_lab_narrator = Narrator(settings.gemini_api_key, settings.live_voice or "id-id-tutor-1",
+                                           settings.local_data_dir / "tts-cache")
+    removed = app.state.live_lab_narrator.purge_non_script_cache()
+    if removed:
+        log.warning("Cache narasi: %s berkas non-naskah dihapus (kalimat dinamis tidak disimpan permanen).", len(removed))
+    app.include_router(live_lab.router)
+    log.warning("Lab Gemini Live AKTIF (khusus localhost, pengembang dewasa).")
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -59,6 +88,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.allowed_origins,
+        allow_origin_regex=settings.staging_origin_regex or None,  # hanya di staging (Preview)
         allow_credentials=False,
         allow_methods=["GET", "POST", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type"],
@@ -82,7 +112,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/api/health", tags=["health"])
     def health():
-        return {"status": "ok", "storage": settings.storage_mode,
+        return {"status": "ok", "storage": settings.storage_mode, **({"env": "staging"} if settings.staging else {}),
                 "tutor": app.state.ai_tutors[0].name if app.state.ai_tutors else "curated",
                 "time": datetime.now(timezone.utc).isoformat()}
 
@@ -99,8 +129,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def root():
         return {"app": "Belajar Kubus dan Balok API", "docs": "/docs"}
 
-    for r in (auth.router, materials.router, lessons.router, tutor.router, evaluations.router, practice.router, attempts.router):
+    for r in (auth.router, admin.router, materials.router, lessons.router, tutor.router, evaluations.router, practice.router, attempts.router):
         app.include_router(r)
+
+    _setup_live_lab(app, settings)
 
     log.info("Mode penyimpanan: %s", settings.storage_mode)
     return app

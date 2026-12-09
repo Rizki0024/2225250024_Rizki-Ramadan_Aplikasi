@@ -1,6 +1,6 @@
-import { useEffect } from 'react';
+import { Suspense, useEffect } from 'react';
 import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom';
-import { AnimatePresence, MotionConfig } from 'motion/react';
+import { MotionConfig } from 'motion/react';
 import { AuthProvider } from './hooks/useAuth.jsx';
 import { SettingsProvider, useSettings } from './hooks/useSettings.jsx';
 import RequireAuth from './components/RequireAuth.jsx';
@@ -22,6 +22,11 @@ import Profile from './pages/Profile.jsx';
 import Settings from './pages/Settings.jsx';
 import CharacterGallery from './pages/CharacterGallery.jsx';
 import RigTuner from './pages/RigTuner.jsx';
+import ProfileSetup from './pages/ProfileSetup.jsx';
+import AdminLogin from './pages/AdminLogin.jsx';
+import { AdminEvaluationDetail, AdminEvaluations } from './pages/AdminEvaluations.jsx';
+// Lab Gemini Live: hanya ada saat `npm run dev` + VITE_LIVE_LAB=1; di build produksi LiveLabPage = null (vite.config.js).
+import { LiveLabPage } from '@live-lab';
 
 const guard = (el) => <RequireAuth>{el}</RequireAuth>;
 
@@ -37,10 +42,13 @@ function NotFound() {
 function AnimatedRoutes() {
   const location = useLocation();
   return (
-    <AnimatePresence mode="wait" initial={false}>
-      <Routes location={location} key={location.pathname}>
+    <Routes location={location} key={location.pathname}>
         <Route path="/" element={<Landing />} />
         <Route path="/masuk" element={<Login />} />
+        <Route path="/guru/masuk" element={<AdminLogin />} />
+        <Route path="/guru" element={<AdminEvaluations />} />
+        <Route path="/guru/evaluasi/:id" element={<AdminEvaluationDetail />} />
+        <Route path="/profil-awal" element={guard(<ProfileSetup />)} />
         <Route path="/beranda" element={guard(<Home />)} />
         <Route path="/profil" element={guard(<Profile />)} />
         <Route path="/pengaturan" element={guard(<Settings />)} />
@@ -59,9 +67,9 @@ function AnimatedRoutes() {
         <Route path="/petunjuk" element={guard(<Guide />)} />
         <Route path="/karakter" element={<CharacterGallery />} />
         <Route path="/karakter/rig" element={<RigTuner />} />
+        {LiveLabPage ? <Route path="/lab/live" element={<Suspense fallback={null}><LiveLabPage /></Suspense>} /> : null}
         <Route path="*" element={<NotFound />} />
-      </Routes>
-    </AnimatePresence>
+    </Routes>
   );
 }
 

@@ -79,6 +79,7 @@ export default function Login() {
             {slow ? <div className="alert info">Menghubungi server… Server gratis butuh ±30 detik untuk menyala pertama kali.</div> : null}
             <button type="submit" className="btn block" disabled={busy}>{busy ? 'Memproses…' : 'Masuk'}</button>
             <p className="small muted center" style={{ margin: 0 }}>Belum punya kode? Minta kepada guru.</p>
+            <p className="small center" style={{ margin: 0 }}><Link to="/guru/masuk">Masuk sebagai guru / admin →</Link></p>
           </form>
         </div>
       </main>

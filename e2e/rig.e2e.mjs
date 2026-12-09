@@ -1,6 +1,8 @@
 // Uji mesin rig karakter raster dengan gambar uji buatan kanvas (disajikan lewat intersepsi jaringan,
 // tidak ada file uji yang masuk ke proyek). Memastikan: cadangan SVG, kedip, sinkron bibir, pose, mask area.
 import { chromium } from 'playwright';
+// Profil awal dianggap sudah diisi untuk akun uji (halaman isi profil diuji terpisah di profile.e2e.mjs).
+const PROFILE_DONE = () => { for (const c of ['KB-001', 'KB-002', 'KB-003']) localStorage.setItem(`kb_profile_${c}`, JSON.stringify({ done: true, avatar: null, photo: null })); };
 // Screenshot hanya dokumentasi: skala CSS (ringan di renderer CPU) dan tidak menggugurkan tes bila lambat.
 const shot = (p, o) => p.screenshot({ scale: 'css', timeout: 20000, ...o }).catch(() => console.log('(screenshot dilewati: ' + o.path + ')'));
 
@@ -13,6 +15,7 @@ const ok = (name, cond, extra = '') => { results.push({ name, pass: !!cond }); c
 const W = 1024; const H = 1536;
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1100, height: 900 } });
+await ctx.addInitScript(PROFILE_DONE);
 const page = await ctx.newPage();
 page.on('pageerror', (e) => errors.push(e.message));
 
@@ -117,6 +120,7 @@ await shot(p2, { path: `${OUT}/rig-tuner.png` });
 
 // 7) Manifest rusak → cadangan SVG
 const p3ctx = await browser.newContext();
+await p3ctx.addInitScript(PROFILE_DONE);
 await p3ctx.route('**/characters/bu-sari/manifest.json', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ width: 1, height: 1, poses: {} }) }));
 const p3 = await p3ctx.newPage();
 await p3.goto(`${BASE}/karakter`);

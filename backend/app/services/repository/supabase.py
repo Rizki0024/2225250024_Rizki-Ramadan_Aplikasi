@@ -68,6 +68,11 @@ class SupabaseRepository(Repository):
         self._request("PATCH", "/students", params={"id": f"eq.{student_id}"},
                       json={"last_login_at": datetime.now(timezone.utc).isoformat()})
 
+    def update_student_profile(self, student_id, nickname, class_name):
+        rows = self._request("PATCH", "/students", params={"id": f"eq.{student_id}", "select": "id,code,nickname,class_name,is_active"},
+                             json={"nickname": nickname, "class_name": class_name}, prefer="return=representation")
+        return self._first(rows)
+
     # --- konten (di-cache 5 menit) ---
     def list_materials(self):
         return self._cached("materials", lambda: self._request("GET", "/materials", params={
@@ -110,6 +115,30 @@ class SupabaseRepository(Repository):
                       "duration_seconds,started_at,submitted_at,timed_out",
             "student_id": f"eq.{student_id}", "status": "eq.submitted",
             "order": "started_at.desc", "limit": "100"})
+
+    @staticmethod
+    def _flatten_student(row: dict) -> dict:
+        student = row.pop("students", None) or {}
+        return {
+            **row,
+            "student_code": student.get("code", "-"),
+            "student_nickname": student.get("nickname", "Siswa"),
+            "class_name": student.get("class_name"),
+        }
+
+    def list_all_evaluation_attempts(self):
+        rows = self._request("GET", "/quiz_attempts", params={
+            "select": "id,student_id,mode,status,score,correct_count,wrong_count,total_questions,"
+                      "duration_seconds,started_at,submitted_at,timed_out,students(code,nickname,class_name)",
+            "mode": "eq.evaluasi", "status": "eq.submitted",
+            "order": "submitted_at.desc", "limit": "500"})
+        return [self._flatten_student(r) for r in (rows or [])]
+
+    def get_evaluation_attempt_for_admin(self, attempt_id):
+        row = self._first(self._request("GET", "/quiz_attempts", params={
+            "select": "*,students(code,nickname,class_name)",
+            "id": f"eq.{attempt_id}", "mode": "eq.evaluasi", "status": "eq.submitted", "limit": "1"}))
+        return self._flatten_student(row) if row else None
 
     # --- jawaban ---
     def insert_answers(self, rows):

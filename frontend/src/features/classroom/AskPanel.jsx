@@ -1,11 +1,13 @@
 // Panel tanya-jawab dengan Bu Sari: suara (mikrofon) atau ketik, jawaban bersuara, lalu cek pemahaman.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import Icon from '../../components/Icon.jsx';
 import { api } from '../../services/api.js';
 import { listen, speak, stopSpeaking, sttSupported } from '../voice/speech.js';
 import { classifyUnderstanding } from './player.js';
 import Teacher from '../characters/BuSari.jsx';
+// Lab Gemini Live (hanya `npm run dev:lab`, pengembang dewasa). Di build produksi LiveConversation = null → tidak dirender.
+import { LiveConversation } from '@live-lab';
 
 function Face({ role }) {
   if (role === 'student') return <span className="bubble-face me" aria-hidden="true"><Icon name="user" size={22} /></span>;
@@ -30,6 +32,7 @@ export default function AskPanel({ lessonSlug, segment, muted, startListening, o
   const speech = useRef(null);
   const autoSend = useRef(null);
   const logEnd = useRef(null);
+  const [liveMode, setLiveMode] = useState(false);
 
   useEffect(() => { onPhase?.(phase); }, [phase, onPhase]);
   useEffect(() => { logEnd.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); }, [log, phase]);
@@ -145,11 +148,39 @@ export default function AskPanel({ lessonSlug, segment, muted, startListening, o
 
   const editing = () => { clearTimeout(autoSend.current); setPhase((p) => (p === 'review' ? 'idle' : p)); };
 
+  const toggleLive = () => {
+    listener.current?.abort(); speech.current?.cancel(); stopSpeaking(); clearTimeout(autoSend.current);
+    setLiveMode((on) => { if (on) onPhase?.(phase); return !on; });
+  };
+  const liveToggle = LiveConversation ? (
+    <button type="button" className="btn ghost small" onClick={toggleLive} aria-pressed={liveMode} data-testid="live-toggle">
+      {liveMode ? 'Kembali ke mode biasa' : 'Mode Live (lab)'}
+    </button>
+  ) : null;
+
+  if (liveMode && LiveConversation) {
+    return (
+      <section className="ask-panel card stack" aria-label="Tanya Bu Sari (mode Live)">
+        <div className="row between">
+          <strong>Tanya Bu Sari · Live</strong>
+          {liveToggle}
+        </div>
+        <Suspense fallback={<p className="small muted">Memuat mode Live…</p>}>
+          <LiveConversation lessonSlug={lessonSlug} segment={segment} onPhase={onPhase} />
+        </Suspense>
+        <button type="button" className="btn dark block" onClick={() => { setLiveMode(false); onResume(); }}>
+          <Icon name="play" size={18} /> Kembali ke pelajaran
+        </button>
+      </section>
+    );
+  }
+
   return (
     <section className="ask-panel card stack" aria-label="Tanya Bu Sari">
       <div className="row between">
         <strong>Tanya Bu Sari</strong>
         <span className="small muted">Bu Sari adalah guru virtual (program komputer).</span>
+        {liveToggle}
       </div>
 
       <div className="chat" role="log" aria-live="polite">

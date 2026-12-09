@@ -20,6 +20,15 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+# Id siswa demo tetap (diturunkan dari kode), agar token tetap berlaku di semua instans serverless staging
+# yang masing-masing membuat db.json sendiri di /tmp. Sebelumnya uuid4 acak -> "Sesi berakhir" setelah beberapa menit.
+_DEMO_NAMESPACE = uuid.UUID("6b1f3c1e-6a2e-4c55-9a51-0d6f4b2a7c10")
+
+
+def demo_student_id(code: str) -> str:
+    return str(uuid.uuid5(_DEMO_NAMESPACE, code.strip().upper()))
+
+
 class LocalRepository(Repository):
     mode = "local"
 
@@ -34,7 +43,7 @@ class LocalRepository(Repository):
             self._db = {"students": [], "quiz_attempts": [], "quiz_answers": []}
             for s in load_demo_students():
                 self._db["students"].append({
-                    "id": str(uuid.uuid4()), "code": s["code"], "pin_hash": hash_pin(s["pin"], rounds=10),
+                    "id": demo_student_id(s["code"]), "code": s["code"], "pin_hash": hash_pin(s["pin"], rounds=10),
                     "nickname": s["nickname"], "class_name": s.get("class_name"),
                     "is_active": True, "created_at": _now(), "last_login_at": None,
                 })
@@ -70,6 +79,16 @@ class LocalRepository(Repository):
                 if s["id"] == student_id:
                     s["last_login_at"] = _now()
             self._save()
+
+    def update_student_profile(self, student_id, nickname, class_name):
+        with self._lock:
+            for s in self._db["students"]:
+                if s["id"] == student_id:
+                    s["nickname"] = nickname
+                    s["class_name"] = class_name
+                    self._save()
+                    return copy.deepcopy(s)
+        return None
 
     # --- konten ---
     def list_materials(self):
@@ -122,6 +141,33 @@ class LocalRepository(Repository):
         rows = [copy.deepcopy(a) for a in self._db["quiz_attempts"]
                 if a["student_id"] == student_id and a["status"] == "submitted"]
         return sorted(rows, key=lambda a: a["started_at"], reverse=True)
+
+    def _attach_student(self, attempt: dict, students_by_id: dict[str, dict]) -> dict:
+        s = students_by_id.get(attempt["student_id"]) or {}
+        return {
+            **copy.deepcopy(attempt),
+            "student_code": s.get("code", "-"),
+            "student_nickname": s.get("nickname", "Siswa"),
+            "class_name": s.get("class_name"),
+        }
+
+    def list_all_evaluation_attempts(self):
+        students_by_id = {s["id"]: s for s in self._db["students"]}
+        rows = [
+            self._attach_student(a, students_by_id)
+            for a in self._db["quiz_attempts"]
+            if a.get("mode") == "evaluasi" and a.get("status") == "submitted"
+        ]
+        return sorted(rows, key=lambda a: a.get("submitted_at") or a.get("started_at") or "", reverse=True)
+
+    def get_evaluation_attempt_for_admin(self, attempt_id):
+        students_by_id = {s["id"]: s for s in self._db["students"]}
+        attempt = next(
+            (a for a in self._db["quiz_attempts"]
+             if a["id"] == attempt_id and a.get("mode") == "evaluasi" and a.get("status") == "submitted"),
+            None,
+        )
+        return self._attach_student(attempt, students_by_id) if attempt else None
 
     # --- jawaban ---
     def insert_answers(self, rows):

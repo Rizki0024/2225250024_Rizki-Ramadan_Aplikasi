@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Page from '../components/Layout.jsx';
+import ProfileForm from '../features/profile/ProfileForm.jsx';
 import Icon from '../components/Icon.jsx';
 import { Stagger, StaggerItem } from '../components/motion.jsx';
 import { useAuth } from '../hooks/useAuth.jsx';
@@ -20,6 +21,11 @@ export default function Settings() {
   return (
     <Page title="Pengaturan" back="/beranda">
       <Stagger className="stack">
+        <StaggerItem className="card stack" id="profil">
+          <strong>Profil</strong>
+          <ProfileForm submitLabel="Simpan profil" />
+        </StaggerItem>
+
         <StaggerItem className="card">
           <strong>Suara & guru virtual</strong>
           <div className="setting-row">

@@ -1,6 +1,7 @@
 """Hash PIN (bcrypt), token JWT, dan pembatas percobaan login."""
 from __future__ import annotations
 
+import hmac
 import threading
 import time
 from datetime import datetime, timedelta, timezone
@@ -33,14 +34,36 @@ def create_token(student_id: str, code: str, secret: str, ttl_hours: int) -> tup
     return jwt.encode(payload, secret, algorithm=ALGORITHM), exp
 
 
-def decode_token(token: str, secret: str) -> dict | None:
+def _decode_typed_token(token: str, secret: str, expected_typ: str) -> dict | None:
     try:
         payload = jwt.decode(token, secret, algorithms=[ALGORITHM], options={"require": ["sub", "exp"]})
     except jwt.PyJWTError:
         return None
-    if payload.get("typ") != "student":
+    if payload.get("typ") != expected_typ:
         return None
     return payload
+
+
+def decode_token(token: str, secret: str) -> dict | None:
+    return _decode_typed_token(token, secret, "student")
+
+
+def create_admin_token(secret: str, ttl_hours: int) -> tuple[str, datetime]:
+    now = datetime.now(timezone.utc)
+    exp = now + timedelta(hours=ttl_hours)
+    payload = {"sub": "admin", "typ": "admin", "iat": now, "exp": exp}
+    return jwt.encode(payload, secret, algorithm=ALGORITHM), exp
+
+
+def decode_admin_token(token: str, secret: str) -> dict | None:
+    payload = _decode_typed_token(token, secret, "admin")
+    return payload if payload and payload.get("sub") == "admin" else None
+
+
+def verify_admin_password(password: str, expected: str) -> bool:
+    if not expected:
+        return False
+    return hmac.compare_digest(password.encode("utf-8"), expected.encode("utf-8"))
 
 
 class LoginLimiter:

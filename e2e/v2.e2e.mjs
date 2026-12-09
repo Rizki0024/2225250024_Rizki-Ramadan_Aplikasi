@@ -1,5 +1,7 @@
 // Uji E2E fitur v2: kelas guru virtual, suara (mikrofon tiruan), tanya-jawab, interupsi & lanjut, animasi.
 import { chromium, devices } from 'playwright';
+// Profil awal dianggap sudah diisi untuk akun uji (halaman isi profil diuji terpisah di profile.e2e.mjs).
+const PROFILE_DONE = () => { for (const c of ['KB-001', 'KB-002', 'KB-003']) localStorage.setItem(`kb_profile_${c}`, JSON.stringify({ done: true, avatar: null, photo: null })); };
 // Screenshot hanya dokumentasi: skala CSS (ringan di renderer CPU) dan tidak menggugurkan tes bila lambat.
 const shot = (p, o) => p.screenshot({ scale: 'css', timeout: 20000, ...o }).catch(() => console.log('(screenshot dilewati: ' + o.path + ')'));
 
@@ -36,6 +38,7 @@ const MOCK_STT = () => {
 // Tanpa SwiftShader: tes guru virtual tidak memakai 3D, dan rendering CPU membuatnya lambat/flaky.
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ ...devices['Pixel 7'] });
+await ctx.addInitScript(PROFILE_DONE);
 await ctx.addInitScript(MOCK_STT);
 const page = await ctx.newPage();
 page.on('pageerror', (e) => errors.push(e.message));
@@ -186,6 +189,7 @@ await ctx.close();
 
 // --- laptop + kurangi gerakan
 const ctx2 = await browser.newContext({ viewport: { width: 1366, height: 860 }, reducedMotion: 'reduce' });
+await ctx2.addInitScript(PROFILE_DONE);
 await ctx2.addInitScript(MOCK_STT);
 const p2 = await ctx2.newPage();
 p2.on('pageerror', (e) => errors.push(`laptop: ${e.message}`));

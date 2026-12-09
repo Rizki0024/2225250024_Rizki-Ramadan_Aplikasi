@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import Page from '../components/Layout.jsx';
 import { ErrorBox, Loading, ProcessBadge, Stars } from '../components/common.jsx';
-import SolutionSteps from '../components/SolutionSteps.jsx';
 import { AnimatedStars, CardLink, Stagger } from '../components/motion.jsx';
 import Icon from '../components/Icon.jsx';
 import WeekChart from '../features/progress/WeekChart.jsx';
@@ -13,7 +12,7 @@ import { LEVELS } from '../features/practice/generators.js';
 import { useAuth } from '../hooks/useAuth.jsx';
 import { api } from '../services/api.js';
 import { formatDateTime, formatDuration } from '../utils/number.js';
-import { StagedReview } from '../features/quiz/StagedQuestion.jsx';
+import ReviewItem, { formatClockSec, isStagedEval, STAGED_MAX, stagedPoints } from '../features/quiz/ReviewItem.jsx';
 
 const levelTitle = (id) => LEVELS.find((l) => l.id === id)?.title || id;
 const attemptTitle = (a) => (a.mode === 'evaluasi' ? 'Evaluasi' : `Latihan: ${levelTitle(a.level)}`);
@@ -31,10 +30,21 @@ function useLoad(fetcher) {
 
 export function ResultList() {
   const { student } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialTab = ['evaluasi', 'latihan'].includes(searchParams.get('tab')) ? searchParams.get('tab') : 'semua';
+  const [tab, setTab] = useState(initialTab);
   const { data, error, retry } = useLoad(api.attempts);
   const evals = data?.filter((a) => a.mode === 'evaluasi') || [];
+  const practices = data?.filter((a) => a.mode === 'latihan') || [];
+  const filtered = data ? (tab === 'evaluasi' ? evals : tab === 'latihan' ? practices : data) : [];
   const best = evals.length ? Math.max(...evals.map((a) => a.score)) : null;
   const plan = summarize(student.code, data);
+
+  function chooseTab(next) {
+    setTab(next);
+    if (next === 'semua') setSearchParams({}, { replace: true });
+    else setSearchParams({ tab: next }, { replace: true });
+  }
 
   return (
     <Page title="Hasil Belajar">
@@ -87,64 +97,50 @@ export function ResultList() {
         </div>
       ) : null}
       {data && data.length ? (
-        <Stagger className="stack">
-          <h2>Riwayat</h2>
-          {data.map((a) => (
-            <CardLink key={a.id} to={`/hasil/${a.id}`} className="list-link">
-              <span className="grow">
-                <strong>{attemptTitle(a)}</strong>
-                <span>{formatDateTime(a.submitted_at || a.started_at)} · {formatDuration(a.duration_seconds)}</span>
-                <span style={{ display: 'block' }}>{isStagedEval(a) ? `Skor ${stagedPoints(a)} dari ${STAGED_MAX}` : <>Benar {a.correct_count} · Salah {a.wrong_count}</>}{a.mode === 'latihan' ? ' · ' : ''}{a.mode === 'latihan' ? <Stars count={a.stars || 0} /> : null}</span>
-              </span>
-              <strong style={{ fontSize: '1.4rem', color: 'var(--blue-800)' }}>{Math.round(a.score)}</strong>
-            </CardLink>
-          ))}
-        </Stagger>
+        <div className="stack">
+          <div className="row between">
+            <h2 style={{ marginBottom: 0 }}>Riwayat</h2>
+            <div className="row" role="tablist" aria-label="Filter riwayat">
+              {[
+                ['semua', `Semua (${data.length})`],
+                ['evaluasi', `Evaluasi (${evals.length})`],
+                ['latihan', `Latihan (${practices.length})`],
+              ].map(([id, label]) => (
+                <button key={id} type="button" role="tab" aria-selected={tab === id}
+                  className={`btn small${tab === id ? '' : ' secondary'}`} onClick={() => chooseTab(id)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+          {filtered.length ? (
+            <Stagger className="stack" key={tab}>
+              {filtered.map((a) => (
+                <CardLink key={a.id} to={`/hasil/${a.id}`} className="list-link">
+                  <span className="grow">
+                    <strong>{attemptTitle(a)}</strong>
+                    <span>{formatDateTime(a.submitted_at || a.started_at)} · {formatDuration(a.duration_seconds)}</span>
+                    <span style={{ display: 'block' }}>{isStagedEval(a) ? `Skor ${stagedPoints(a)} dari ${STAGED_MAX}` : <>Benar {a.correct_count} · Salah {a.wrong_count}</>}{a.mode === 'latihan' ? ' · ' : ''}{a.mode === 'latihan' ? <Stars count={a.stars || 0} /> : null}</span>
+                  </span>
+                  <strong style={{ fontSize: '1.4rem', color: 'var(--blue-800)' }}>{Math.round(a.score)}</strong>
+                </CardLink>
+              ))}
+            </Stagger>
+          ) : (
+            <div className="card center stack">
+              <p style={{ margin: 0 }}>{tab === 'evaluasi' ? 'Belum ada riwayat evaluasi.' : 'Belum ada riwayat latihan.'}</p>
+              <Link className="btn" to={tab === 'evaluasi' ? '/evaluasi' : '/latihan'}>
+                {tab === 'evaluasi' ? 'Mulai evaluasi' : 'Mulai latihan'}
+              </Link>
+            </div>
+          )}
+        </div>
       ) : null}
     </Page>
   );
 }
 
-// Evaluasi kisi-kisi: 4 soal bertahap, skor maksimum 24 (lihat docs/question-blueprint.md).
-const STAGED_MAX = 24;
-const isStagedEval = (a) => a.mode === 'evaluasi' && a.total_questions === 4;
-const stagedPoints = (a) => Math.round((a.score * STAGED_MAX) / 100);
-
-function ReviewItem({ item }) {
-  if (item.type === 'staged') {
-    return (
-      <div className={`card stack review-item ${item.is_correct ? 'ok' : 'bad'}`}>
-        <strong>Soal {item.position}</strong>
-        <StagedReview item={item} />
-      </div>
-    );
-  }
-  const studentLabel = item.type === 'mc'
-    ? item.options?.find((o) => o.id === item.student_answer)?.label
-    : item.student_answer ? `${item.student_answer}${item.unit ? ` ${item.unit}` : ''}` : null;
-  return (
-    <div className={`card stack review-item ${item.is_correct ? 'ok' : 'bad'}`}>
-      <div className="q-head">
-        <strong>Soal {item.position} {item.is_correct ? '✔' : '✘'}</strong>
-        <ProcessBadge process={item.process} />
-      </div>
-      <p style={{ margin: 0 }}>{item.prompt}</p>
-      <p className="small" style={{ margin: 0 }}>
-        Jawabanmu: <strong>{studentLabel || '(tidak dijawab)'}</strong>
-        {!item.is_correct ? <> · Jawaban benar: <strong>{item.correct_label}</strong></> : null}
-      </p>
-      {item.explanation ? (
-        <details open={!item.is_correct}>
-          <summary>Pembahasan</summary>
-          <SolutionSteps solution={item.explanation} />
-        </details>
-      ) : null}
-    </div>
-  );
-}
-
 const cheer = (score) => (score >= 75 ? 'Hebat' : score >= 50 ? 'Bagus' : 'Tetap semangat');
-const formatClockSec = (sec) => (sec === null || sec === undefined ? '–' : `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`);
 
 export function ResultDetail() {
   const { student } = useAuth();

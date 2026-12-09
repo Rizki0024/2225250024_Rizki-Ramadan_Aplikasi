@@ -5,6 +5,7 @@ import Icon from '../components/Icon.jsx';
 import { ErrorBox, Loading, Modal, ProgressBar } from '../components/common.jsx';
 import QuestionBody from '../features/quiz/QuestionBody.jsx';
 import StagedQuestion, { stagedFilled, stagedInputs, stagedInvalid } from '../features/quiz/StagedQuestion.jsx';
+import { mergeSavedAnswers, submitWithRecovery } from '../features/quiz/evaluationSubmit.js';
 import { formatClock, useCountdown } from '../hooks/useCountdown.js';
 import { api } from '../services/api.js';
 import { parseNumber } from '../utils/number.js';
@@ -34,6 +35,7 @@ export function EvaluationIntro() {
         </ul>
         <div className="tip">Siapkan kertas coretan. Tulis yang diketahui dan ditanyakan sebelum menghitung.</div>
         <Link to="/evaluasi/kerjakan" className="btn yellow block">{pending ? 'Lanjutkan evaluasi' : 'Mulai evaluasi'}</Link>
+        <Link to="/hasil?tab=evaluasi" className="btn secondary block">Lihat riwayat evaluasi</Link>
       </div>
     </Page>
   );
@@ -60,23 +62,23 @@ export function EvaluationSession() {
     setSubmitError(null);
     setConfirm(false);
     try {
-      const payload = Object.entries(ans).map(([question_id, answer]) => ({
-        question_id,
-        answer: answer && typeof answer === 'object'
-          ? (Object.keys(answer).length ? JSON.stringify(answer) : null)
-          : (answer === '' || answer === undefined ? null : String(answer)),
-      }));
-      const result = await api.submitEvaluation(attemptId, payload);
+      const outcome = await submitWithRecovery({
+        api,
+        attemptId,
+        answers: ans,
+        onSessionUpdate: (next) => save(CURRENT_KEY, next),
+      });
       remove(CURRENT_KEY);
-      navigate(`/hasil/${result.attempt_id}`, { replace: true, state: { result, fresh: true } });
-    } catch (e) {
-      submittedRef.current = false;
-      setSubmitting(false);
-      if (e.status === 400) { // sudah dikumpulkan sebelumnya
-        remove(CURRENT_KEY);
-        navigate(`/hasil/${attemptId}`, { replace: true });
+      if (outcome.kind === 'already_submitted') {
+        navigate(`/hasil/${outcome.attemptId}`, { replace: true });
         return;
       }
+      navigate(`/hasil/${outcome.result.attempt_id}`, { replace: true, state: { result: outcome.result, fresh: true } });
+    } catch (e) {
+      const latest = load(CURRENT_KEY);
+      if (latest?.attemptId) setState(latest);
+      submittedRef.current = false;
+      setSubmitting(false);
       setSubmitError(e);
     }
   }, [navigate, CURRENT_KEY]);
@@ -95,7 +97,7 @@ export function EvaluationSession() {
       const data = await api.startEvaluation();
       const offset = new Date(data.server_time).getTime() - Date.now();
       const deadline = new Date(data.expires_at).getTime() - offset;
-      const prev = saved?.attemptId === data.attempt_id ? saved.answers || {} : {};
+      const prev = mergeSavedAnswers(saved, data);
       const next = { attemptId: data.attempt_id, questions: data.questions, deadline, resumed: data.resumed, answers: prev };
       save(CURRENT_KEY, next);
       setState(next);

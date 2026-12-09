@@ -68,6 +68,7 @@ export function hasIndonesianVoice() {
  * Panggil langsung dari handler klik tombol Putar/Mulai.
  */
 export function unlockSpeech() {
+  externalEngine?.unlock?.();
   if (!ttsSupported()) return;
   try {
     window.speechSynthesis.resume();
@@ -94,11 +95,26 @@ function emit(type, word = '') {
   if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('kb:speech', { detail: { type, word } }));
 }
 
+// ---- Mesin suara eksternal (opsional) ----
+// Hanya dipasang oleh lab Gemini lokal (`npm run dev:lab`, lihat src/lab/live/narrator.js). Di build produksi
+// tidak ada yang memasangnya, jadi speak() selalu memakai suara perangkat seperti sebelumnya.
+// engine: { canSpeak(text) → bool, speak(text, {rate, onStart, fallback}) → {done, cancel}, stop(), unlock() }
+let externalEngine = null;
+export function setSpeechEngine(engine) { externalEngine = engine || null; }
+
 /**
  * Mengucapkan teks. Mengembalikan { done: Promise<'end'|'cancel'>, cancel() }.
  * mode 'voice' memakai suara id-ID; mode 'text' (bisu / tidak ada suara Indonesia) memakai timer baca.
  */
-export function speak(text, { muted = false, rate = 1, onStart } = {}) {
+export function speak(text, opts = {}) {
+  const { muted = false } = opts;
+  if (externalEngine && !muted && externalEngine.canSpeak?.(text)) {
+    return externalEngine.speak(text, { ...opts, fallback: () => speakDevice(text, opts) });
+  }
+  return speakDevice(text, opts);
+}
+
+function speakDevice(text, { muted = false, rate = 1, onStart } = {}) {
   let cancelFn = () => {};
   let cancelledEarly = false;
   cancelFn = () => { cancelledEarly = true; };
@@ -165,6 +181,7 @@ export function speak(text, { muted = false, rate = 1, onStart } = {}) {
 }
 
 export function stopSpeaking() {
+  externalEngine?.stop?.();
   if (ttsSupported()) window.speechSynthesis.cancel();
 }
 
