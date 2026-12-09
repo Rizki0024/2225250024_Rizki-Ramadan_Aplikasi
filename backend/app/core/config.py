@@ -33,6 +33,7 @@ class Settings:
     groq_api_key: str = ""
     groq_models: tuple[str, ...] = ()
     cron_secret: str = ""
+    admin_password: str = ""
     # Lab Gemini Live: HANYA pengujian lokal oleh pengembang dewasa (lihat docs/live-lab.md).
     gemini_api_key: str = ""
     live_lab_enabled: bool = False
@@ -83,6 +84,7 @@ def load_settings() -> Settings:
         groq_api_key=env.get("GROQ_API_KEY", "").strip(),
         groq_models=tuple(m.strip() for m in env.get("GROQ_MODELS", "").split(",") if m.strip()),
         cron_secret=env.get("CRON_SECRET", "").strip(),
+        admin_password=env.get("ADMIN_PASSWORD", "").strip(),
         gemini_api_key=env.get("GEMINI_API_KEY", "").strip(),
         live_lab_enabled=env.get("LIVE_LAB_ENABLED", "").strip().lower() in ("1", "true", "yes"),
         live_lab_passcode=env.get("LIVE_LAB_PASSCODE", "").strip(),

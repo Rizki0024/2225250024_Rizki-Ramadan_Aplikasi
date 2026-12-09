@@ -142,6 +142,33 @@ class LocalRepository(Repository):
                 if a["student_id"] == student_id and a["status"] == "submitted"]
         return sorted(rows, key=lambda a: a["started_at"], reverse=True)
 
+    def _attach_student(self, attempt: dict, students_by_id: dict[str, dict]) -> dict:
+        s = students_by_id.get(attempt["student_id"]) or {}
+        return {
+            **copy.deepcopy(attempt),
+            "student_code": s.get("code", "-"),
+            "student_nickname": s.get("nickname", "Siswa"),
+            "class_name": s.get("class_name"),
+        }
+
+    def list_all_evaluation_attempts(self):
+        students_by_id = {s["id"]: s for s in self._db["students"]}
+        rows = [
+            self._attach_student(a, students_by_id)
+            for a in self._db["quiz_attempts"]
+            if a.get("mode") == "evaluasi" and a.get("status") == "submitted"
+        ]
+        return sorted(rows, key=lambda a: a.get("submitted_at") or a.get("started_at") or "", reverse=True)
+
+    def get_evaluation_attempt_for_admin(self, attempt_id):
+        students_by_id = {s["id"]: s for s in self._db["students"]}
+        attempt = next(
+            (a for a in self._db["quiz_attempts"]
+             if a["id"] == attempt_id and a.get("mode") == "evaluasi" and a.get("status") == "submitted"),
+            None,
+        )
+        return self._attach_student(attempt, students_by_id) if attempt else None
+
     # --- jawaban ---
     def insert_answers(self, rows):
         with self._lock:

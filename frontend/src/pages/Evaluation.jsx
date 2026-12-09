@@ -35,6 +35,7 @@ export function EvaluationIntro() {
         </ul>
         <div className="tip">Siapkan kertas coretan. Tulis yang diketahui dan ditanyakan sebelum menghitung.</div>
         <Link to="/evaluasi/kerjakan" className="btn yellow block">{pending ? 'Lanjutkan evaluasi' : 'Mulai evaluasi'}</Link>
+        <Link to="/hasil?tab=evaluasi" className="btn secondary block">Lihat riwayat evaluasi</Link>
       </div>
     </Page>
   );

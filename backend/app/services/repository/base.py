@@ -61,6 +61,14 @@ class Repository(ABC):
     def list_attempts(self, student_id: str) -> list[dict]:
         """Attempt yang sudah dikumpulkan, terbaru dahulu."""
 
+    def list_all_evaluation_attempts(self) -> list[dict]:
+        """Rekap semua attempt evaluasi yang sudah dikumpulkan (khusus guru/admin)."""
+        raise NotImplementedError
+
+    def get_evaluation_attempt_for_admin(self, attempt_id: str) -> dict | None:
+        """Detail satu attempt evaluasi yang sudah dikumpulkan beserta identitas siswa (khusus guru/admin)."""
+        raise NotImplementedError
+
     # --- jawaban ---
     @abstractmethod
     def insert_answers(self, rows: list[dict]) -> None: ...

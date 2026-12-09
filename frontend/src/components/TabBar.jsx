@@ -12,10 +12,10 @@ const TABS = [
 
 // Halaman "fokus" (sedang mengerjakan / belajar) tidak menampilkan navigasi agar tidak mengganggu.
 const FOCUS = [/^\/materi\/.+/, /^\/latihan\/.+/, /^\/evaluasi\/kerjakan/, /^\/kelas\/.+/, /^\/video\/.+/];
-const PUBLIC = ['/', '/masuk'];
+const PUBLIC = ['/', '/masuk', '/guru/masuk'];
 
 export function showsTabBar(pathname) {
-  if (PUBLIC.includes(pathname)) return false;
+  if (PUBLIC.includes(pathname) || pathname.startsWith('/guru')) return false;
   return !FOCUS.some((re) => re.test(pathname));
 }
 

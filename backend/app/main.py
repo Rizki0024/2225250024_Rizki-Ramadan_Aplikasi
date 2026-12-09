@@ -10,7 +10,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.routes import attempts, auth, evaluations, lessons, materials, practice, tutor
+from app.api.routes import admin, attempts, auth, evaluations, lessons, materials, practice, tutor
 from app.core.config import Settings, load_settings
 from app.core.security import LoginLimiter
 from app.services.repository import RepositoryUnavailable, build_repository
@@ -129,7 +129,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def root():
         return {"app": "Belajar Kubus dan Balok API", "docs": "/docs"}
 
-    for r in (auth.router, materials.router, lessons.router, tutor.router, evaluations.router, practice.router, attempts.router):
+    for r in (auth.router, admin.router, materials.router, lessons.router, tutor.router, evaluations.router, practice.router, attempts.router):
         app.include_router(r)
 
     _setup_live_lab(app, settings)
