@@ -65,10 +65,7 @@ export function EvaluationSession() {
         api,
         attemptId,
         answers: ans,
-        onSessionUpdate: (next) => {
-          save(CURRENT_KEY, next);
-          setState(next);
-        },
+        onSessionUpdate: (next) => save(CURRENT_KEY, next),
       });
       remove(CURRENT_KEY);
       if (outcome.kind === 'already_submitted') {
@@ -77,6 +74,8 @@ export function EvaluationSession() {
       }
       navigate(`/hasil/${outcome.result.attempt_id}`, { replace: true, state: { result: outcome.result, fresh: true } });
     } catch (e) {
+      const latest = load(CURRENT_KEY);
+      if (latest?.attemptId) setState(latest);
       submittedRef.current = false;
       setSubmitting(false);
       setSubmitError(e);

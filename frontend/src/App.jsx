@@ -1,6 +1,6 @@
 import { Suspense, useEffect } from 'react';
 import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom';
-import { AnimatePresence, MotionConfig } from 'motion/react';
+import { MotionConfig } from 'motion/react';
 import { AuthProvider } from './hooks/useAuth.jsx';
 import { SettingsProvider, useSettings } from './hooks/useSettings.jsx';
 import RequireAuth from './components/RequireAuth.jsx';
@@ -40,8 +40,7 @@ function NotFound() {
 function AnimatedRoutes() {
   const location = useLocation();
   return (
-    <AnimatePresence mode="wait" initial={false}>
-      <Routes location={location} key={location.pathname}>
+    <Routes location={location} key={location.pathname}>
         <Route path="/" element={<Landing />} />
         <Route path="/masuk" element={<Login />} />
         <Route path="/profil-awal" element={guard(<ProfileSetup />)} />
@@ -65,8 +64,7 @@ function AnimatedRoutes() {
         <Route path="/karakter/rig" element={<RigTuner />} />
         {LiveLabPage ? <Route path="/lab/live" element={<Suspense fallback={null}><LiveLabPage /></Suspense>} /> : null}
         <Route path="*" element={<NotFound />} />
-      </Routes>
-    </AnimatePresence>
+    </Routes>
   );
 }
 
